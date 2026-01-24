@@ -1,0 +1,206 @@
+import { Router, Response } from 'express';
+import { body, validationResult, param } from 'express-validator';
+import { Interview, Candidate, Job } from '../models';
+import { authMiddleware, AuthRequest } from '../middleware/auth';
+import { generateInterviewQuestions } from '../services/gemini/questionGenerator';
+
+const router = Router();
+router.use(authMiddleware);
+
+// Get interviews
+router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { status, candidateId } = req.query;
+        const filter: Record<string, unknown> = { interviewer: req.user?._id };
+
+        if (status) filter.status = status;
+        if (candidateId) filter.candidate = candidateId;
+
+        const interviews = await Interview.find(filter)
+            .populate('candidate', 'name email compatibilityScore')
+            .sort({ scheduledAt: 1, createdAt: -1 });
+
+        res.json({ interviews });
+    } catch (error) {
+        console.error('Get interviews error:', error);
+        res.status(500).json({ error: 'Failed to fetch interviews' });
+    }
+});
+
+// Get single interview
+router.get('/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const interview = await Interview.findById(req.params.id)
+            .populate('candidate')
+            .populate('interviewer', 'name email');
+
+        if (!interview) {
+            res.status(404).json({ error: 'Interview not found' });
+            return;
+        }
+
+        res.json({ interview });
+    } catch (error) {
+        console.error('Get interview error:', error);
+        res.status(500).json({ error: 'Failed to fetch interview' });
+    }
+});
+
+// Create interview
+router.post(
+    '/',
+    [
+        body('candidateId').isMongoId(),
+        body('scheduledAt').optional().isISO8601(),
+    ],
+    async (req: AuthRequest, res: Response): Promise<void> => {
+        try {
+            const errors = validationResult(req);
+            if (!errors.isEmpty()) {
+                res.status(400).json({ errors: errors.array() });
+                return;
+            }
+
+            const { candidateId, scheduledAt } = req.body;
+
+            // Get candidate and job
+            const candidate = await Candidate.findById(candidateId);
+            if (!candidate) {
+                res.status(404).json({ error: 'Candidate not found' });
+                return;
+            }
+
+            const job = await Job.findOne({ _id: candidate.job, company: req.user?.company });
+            if (!job) {
+                res.status(404).json({ error: 'Job not found' });
+                return;
+            }
+
+            // Generate questions if candidate has suggested questions
+            let questions = candidate.suggestedQuestions
+                ? [
+                    ...(candidate.suggestedQuestions.technical || []).map(q => ({ question: q })),
+                    ...(candidate.suggestedQuestions.behavioral || []).map(q => ({ question: q })),
+                    ...(candidate.suggestedQuestions.leadership || []).map(q => ({ question: q })),
+                ].slice(0, 10)
+                : [];
+
+            // If no suggested questions, generate new ones
+            if (questions.length === 0) {
+                const generated = await generateInterviewQuestions(job.description, candidate.cvText);
+                questions = generated.map(q => ({ question: q }));
+            }
+
+            const interview = new Interview({
+                candidate: candidateId,
+                interviewer: req.user?._id,
+                questions,
+                scheduledAt: scheduledAt ? new Date(scheduledAt) : undefined,
+                status: 'SCHEDULED',
+            });
+
+            await interview.save();
+
+            // Update candidate stage
+            candidate.stage = 'MANUAL_INTERVIEW';
+            await candidate.save();
+
+            res.status(201).json({ interview });
+        } catch (error) {
+            console.error('Create interview error:', error);
+            res.status(500).json({ error: 'Failed to create interview' });
+        }
+    }
+);
+
+// Generate questions for interview
+router.post('/:id/generate-questions', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const interview = await Interview.findById(req.params.id).populate('candidate');
+        if (!interview) {
+            res.status(404).json({ error: 'Interview not found' });
+            return;
+        }
+
+        const candidate = interview.candidate as any;
+        const job = await Job.findById(candidate.job);
+        if (!job) {
+            res.status(404).json({ error: 'Job not found' });
+            return;
+        }
+
+        const questions = await generateInterviewQuestions(job.description, candidate.cvText);
+        interview.questions = questions.map(q => ({ question: q }));
+        await interview.save();
+
+        res.json({ questions: interview.questions });
+    } catch (error) {
+        console.error('Generate questions error:', error);
+        res.status(500).json({ error: 'Failed to generate questions' });
+    }
+});
+
+// Update interview scores
+router.put(
+    '/:id/scores',
+    [
+        param('id').isMongoId(),
+        body('questions').isArray(),
+        body('notes').optional().isString(),
+        body('overallScore').optional().isInt({ min: 0, max: 100 }),
+    ],
+    async (req: AuthRequest, res: Response): Promise<void> => {
+        try {
+            const { questions, notes, overallScore } = req.body;
+
+            const interview = await Interview.findById(req.params.id);
+            if (!interview) {
+                res.status(404).json({ error: 'Interview not found' });
+                return;
+            }
+
+            interview.questions = questions;
+            if (notes) interview.notes = notes;
+            if (overallScore !== undefined) interview.overallScore = overallScore;
+            interview.status = 'IN_PROGRESS';
+
+            await interview.save();
+
+            res.json({ interview });
+        } catch (error) {
+            console.error('Update scores error:', error);
+            res.status(500).json({ error: 'Failed to update scores' });
+        }
+    }
+);
+
+// Complete interview
+router.post('/:id/complete', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { status: candidateStatus } = req.body; // SELECTED, SHORTLISTED, REJECTED
+
+        const interview = await Interview.findById(req.params.id);
+        if (!interview) {
+            res.status(404).json({ error: 'Interview not found' });
+            return;
+        }
+
+        interview.status = 'COMPLETED';
+        interview.completedAt = new Date();
+        await interview.save();
+
+        // Update candidate status if provided
+        if (candidateStatus) {
+            await Candidate.findByIdAndUpdate(interview.candidate, {
+                stage: candidateStatus === 'SELECTED' ? 'SELECTED' : candidateStatus === 'REJECTED' ? 'REJECTED' : 'MANUAL_INTERVIEW',
+            });
+        }
+
+        res.json({ interview });
+    } catch (error) {
+        console.error('Complete interview error:', error);
+        res.status(500).json({ error: 'Failed to complete interview' });
+    }
+});
+
+export default router;

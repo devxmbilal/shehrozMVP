@@ -1,0 +1,281 @@
+import { Router, Response } from 'express';
+import { body, validationResult, param, query } from 'express-validator';
+import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx';
+import { Job } from '../models';
+import { authMiddleware, AuthRequest } from '../middleware/auth';
+import { generateJobDescription } from '../services/gemini/jdGenerator';
+
+const router = Router();
+
+// Apply auth middleware to all routes
+router.use(authMiddleware);
+
+// Get all jobs for company
+router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { status, search } = req.query;
+        const companyId = req.user?.company;
+
+        const filter: Record<string, unknown> = { company: companyId };
+
+        if (status) {
+            filter.status = status;
+        }
+
+        if (search) {
+            filter.$text = { $search: search as string };
+        }
+
+        const jobs = await Job.find(filter)
+            .populate('createdBy', 'name email')
+            .sort({ createdAt: -1 });
+
+        res.json({ jobs });
+    } catch (error) {
+        console.error('Get jobs error:', error);
+        res.status(500).json({ error: 'Failed to fetch jobs' });
+    }
+});
+
+// Get single job
+router.get('/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const job = await Job.findOne({
+            _id: req.params.id,
+            company: req.user?.company,
+        }).populate('createdBy', 'name email');
+
+        if (!job) {
+            res.status(404).json({ error: 'Job not found' });
+            return;
+        }
+
+        res.json({ job });
+    } catch (error) {
+        console.error('Get job error:', error);
+        res.status(500).json({ error: 'Failed to fetch job' });
+    }
+});
+
+// Download job as .docx
+router.get('/:id/download', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const job = await Job.findOne({
+            _id: req.params.id,
+            company: req.user?.company,
+        });
+
+        if (!job) {
+            res.status(404).json({ error: 'Job not found' });
+            return;
+        }
+
+        // Create Word document
+        const doc = new Document({
+            sections: [
+                {
+                    children: [
+                        new Paragraph({
+                            text: job.title,
+                            heading: HeadingLevel.HEADING_1,
+                            alignment: AlignmentType.CENTER,
+                        }),
+                        new Paragraph({
+                            children: [
+                                new TextRun({ text: `Industry: `, bold: true }),
+                                new TextRun(job.industry),
+                                new TextRun({ text: `  |  Seniority: `, bold: true }),
+                                new TextRun(job.seniority),
+                            ],
+                            spacing: { after: 200 },
+                        }),
+                        ...(job.location ? [new Paragraph({
+                            children: [
+                                new TextRun({ text: `Location: `, bold: true }),
+                                new TextRun(job.location),
+                            ],
+                            spacing: { after: 200 },
+                        })] : []),
+                        ...(job.salaryRange ? [new Paragraph({
+                            children: [
+                                new TextRun({ text: `Salary Range: `, bold: true }),
+                                new TextRun(job.salaryRange),
+                            ],
+                            spacing: { after: 400 },
+                        })] : []),
+                        new Paragraph({
+                            text: 'Job Description',
+                            heading: HeadingLevel.HEADING_2,
+                        }),
+                        ...job.description.split('\n').map((line: string) =>
+                            new Paragraph({ text: line, spacing: { after: 100 } })
+                        ),
+                        ...(job.requirements?.skills?.length ? [
+                            new Paragraph({
+                                text: 'Required Skills',
+                                heading: HeadingLevel.HEADING_2,
+                                spacing: { before: 400 },
+                            }),
+                            ...job.requirements.skills.map((skill: string) =>
+                                new Paragraph({ text: `• ${skill}`, spacing: { after: 50 } })
+                            ),
+                        ] : []),
+                        ...(job.requirements?.experience?.length ? [
+                            new Paragraph({
+                                text: 'Experience Required',
+                                heading: HeadingLevel.HEADING_2,
+                                spacing: { before: 400 },
+                            }),
+                            ...job.requirements.experience.map((exp: string) =>
+                                new Paragraph({ text: `• ${exp}`, spacing: { after: 50 } })
+                            ),
+                        ] : []),
+                    ],
+                },
+            ],
+        });
+
+        const buffer = await Packer.toBuffer(doc);
+
+        const filename = `${job.title.replace(/[^a-zA-Z0-9]/g, '_')}_JD.docx`;
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        res.send(buffer);
+    } catch (error) {
+        console.error('Download JD error:', error);
+        res.status(500).json({ error: 'Failed to download job description' });
+    }
+});
+
+// Create job manually
+router.post(
+    '/',
+    [
+        body('title').trim().notEmpty(),
+        body('description').trim().notEmpty(),
+        body('industry').trim().notEmpty(),
+        body('seniority').trim().notEmpty(),
+    ],
+    async (req: AuthRequest, res: Response): Promise<void> => {
+        try {
+            const errors = validationResult(req);
+            if (!errors.isEmpty()) {
+                res.status(400).json({ errors: errors.array() });
+                return;
+            }
+
+            const job = new Job({
+                ...req.body,
+                company: req.user?.company,
+                createdBy: req.user?._id,
+            });
+
+            await job.save();
+            res.status(201).json({ job });
+        } catch (error) {
+            console.error('Create job error:', error);
+            res.status(500).json({ error: 'Failed to create job' });
+        }
+    }
+);
+
+// Generate JD with AI
+router.post(
+    '/generate-jd',
+    [
+        body('role').trim().notEmpty(),
+        body('industry').trim().notEmpty(),
+        body('seniority').trim().notEmpty(),
+        body('orgType').optional().trim(),
+        body('location').optional().trim(),
+    ],
+    async (req: AuthRequest, res: Response): Promise<void> => {
+        try {
+            const errors = validationResult(req);
+            if (!errors.isEmpty()) {
+                res.status(400).json({ errors: errors.array() });
+                return;
+            }
+
+            const { role, industry, seniority, orgType, location } = req.body;
+
+            const generatedJD = await generateJobDescription({
+                role,
+                industry,
+                seniority,
+                orgType: orgType || 'Standard Company',
+                location,
+            });
+
+            // Create job with generated JD
+            const job = new Job({
+                title: role,
+                description: generatedJD.description,
+                industry,
+                seniority,
+                location,
+                requirements: generatedJD.requirements,
+                status: 'DRAFT',
+                company: req.user?.company,
+                createdBy: req.user?._id,
+            });
+
+            await job.save();
+
+            res.status(201).json({
+                job,
+                generatedContent: generatedJD,
+            });
+        } catch (error) {
+            console.error('Generate JD error:', error);
+            res.status(500).json({ error: 'Failed to generate job description' });
+        }
+    }
+);
+
+// Update job
+router.put(
+    '/:id',
+    param('id').isMongoId(),
+    async (req: AuthRequest, res: Response): Promise<void> => {
+        try {
+            const job = await Job.findOneAndUpdate(
+                { _id: req.params.id, company: req.user?.company },
+                { $set: req.body },
+                { new: true, runValidators: true }
+            );
+
+            if (!job) {
+                res.status(404).json({ error: 'Job not found' });
+                return;
+            }
+
+            res.json({ job });
+        } catch (error) {
+            console.error('Update job error:', error);
+            res.status(500).json({ error: 'Failed to update job' });
+        }
+    }
+);
+
+// Delete job
+router.delete('/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const job = await Job.findOneAndDelete({
+            _id: req.params.id,
+            company: req.user?.company,
+        });
+
+        if (!job) {
+            res.status(404).json({ error: 'Job not found' });
+            return;
+        }
+
+        res.json({ message: 'Job deleted successfully' });
+    } catch (error) {
+        console.error('Delete job error:', error);
+        res.status(500).json({ error: 'Failed to delete job' });
+    }
+});
+
+export default router;

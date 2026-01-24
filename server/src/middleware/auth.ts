@@ -1,0 +1,105 @@
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import { User, IUser } from '../models';
+import { UserRole } from '../models/User';
+
+export interface AuthRequest extends Request {
+    user?: IUser;
+}
+
+// Role hierarchy (higher index = more permissions)
+const ROLE_HIERARCHY: UserRole[] = ['USER', 'HR', 'ADMIN', 'SUPER_ADMIN'];
+
+export const getRoleLevel = (role: UserRole): number => {
+    return ROLE_HIERARCHY.indexOf(role);
+};
+
+export const hasPermission = (userRole: UserRole, requiredRole: UserRole): boolean => {
+    return getRoleLevel(userRole) >= getRoleLevel(requiredRole);
+};
+
+export const authMiddleware = async (
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const authHeader = req.headers.authorization;
+
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+            res.status(401).json({ error: 'Access denied. No token provided.' });
+            return;
+        }
+
+        const token = authHeader.split(' ')[1];
+        const jwtSecret = process.env.JWT_SECRET;
+
+        if (!jwtSecret) {
+            res.status(500).json({ error: 'JWT secret not configured' });
+            return;
+        }
+
+        const decoded = jwt.verify(token, jwtSecret) as { userId: string };
+
+        const user = await User.findById(decoded.userId).populate('company');
+
+        if (!user) {
+            res.status(401).json({ error: 'User not found' });
+            return;
+        }
+
+        if (user.isActive === false) {
+            res.status(401).json({ error: 'Account is deactivated' });
+            return;
+        }
+
+        req.user = user;
+        next();
+    } catch (error) {
+        if (error instanceof jwt.TokenExpiredError) {
+            res.status(401).json({ error: 'Token expired' });
+            return;
+        }
+        res.status(401).json({ error: 'Invalid token' });
+    }
+};
+
+// Role-based access control middleware (exact role match)
+export const requireRole = (...roles: UserRole[]) => {
+    return (req: AuthRequest, res: Response, next: NextFunction): void => {
+        if (!req.user) {
+            res.status(401).json({ error: 'Authentication required' });
+            return;
+        }
+
+        if (!roles.includes(req.user.role as UserRole)) {
+            res.status(403).json({ error: 'Insufficient permissions' });
+            return;
+        }
+
+        next();
+    };
+};
+
+// Minimum role level middleware (hierarchical)
+export const requireMinRole = (minRole: UserRole) => {
+    return (req: AuthRequest, res: Response, next: NextFunction): void => {
+        if (!req.user) {
+            res.status(401).json({ error: 'Authentication required' });
+            return;
+        }
+
+        if (!hasPermission(req.user.role as UserRole, minRole)) {
+            res.status(403).json({ error: 'Insufficient permissions' });
+            return;
+        }
+
+        next();
+    };
+};
+
+// Convenience middlewares
+export const superAdminOnly = requireRole('SUPER_ADMIN');
+export const adminAndAbove = requireMinRole('ADMIN');
+export const hrAndAbove = requireMinRole('HR');
+

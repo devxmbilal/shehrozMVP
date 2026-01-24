@@ -1,0 +1,125 @@
+import axios, { AxiosError, InternalAxiosRequestConfig, AxiosResponse } from 'axios';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+
+const api = axios.create({
+    baseURL: API_URL,
+    headers: {
+        'Content-Type': 'application/json',
+    },
+});
+
+// Add auth token to requests
+api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+    if (typeof window !== 'undefined') {
+        const token = localStorage.getItem('token');
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
+    }
+    return config;
+});
+
+// Handle auth errors
+api.interceptors.response.use(
+    (response: AxiosResponse) => response,
+    (error: AxiosError) => {
+        if (error.response?.status === 401) {
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('token');
+                window.location.href = '/login';
+            }
+        }
+        return Promise.reject(error);
+    }
+);
+
+export default api;
+
+// Auth API
+export const authApi = {
+    register: (data: { email: string; password: string; name: string; companyName: string }) =>
+        api.post('/auth/register', data),
+    login: (data: { email: string; password: string }) =>
+        api.post('/auth/login', data),
+    me: () => api.get('/auth/me'),
+};
+
+// Jobs API
+export const jobsApi = {
+    list: (params?: { status?: string; search?: string }) =>
+        api.get('/jobs', { params }),
+    get: (id: string) => api.get(`/jobs/${id}`),
+    create: (data: any) => api.post('/jobs', data),
+    generateJD: (data: { role: string; industry: string; seniority: string; orgType?: string; location?: string }) =>
+        api.post('/jobs/generate-jd', data),
+    update: (id: string, data: any) => api.put(`/jobs/${id}`, data),
+    delete: (id: string) => api.delete(`/jobs/${id}`),
+    download: (id: string) => api.get(`/jobs/${id}/download`, { responseType: 'arraybuffer' }),
+};
+
+// Candidates API
+export const candidatesApi = {
+    list: (params?: { jobId?: string; stage?: string; minScore?: number }) =>
+        api.get('/candidates', { params }),
+    get: (id: string) => api.get(`/candidates/${id}`),
+    upload: (formData: FormData) =>
+        api.post('/candidates/upload', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        }),
+    analyze: (id: string) => api.post(`/candidates/${id}/analyze`),
+    updateStage: (id: string, stage: string) =>
+        api.put(`/candidates/${id}/stage`, { stage }),
+    compare: (jobId: string) => api.get(`/candidates/compare/${jobId}`),
+};
+
+// Interviews API
+export const interviewsApi = {
+    list: (params?: { status?: string; candidateId?: string }) =>
+        api.get('/interviews', { params }),
+    get: (id: string) => api.get(`/interviews/${id}`),
+    create: (data: { candidateId: string; scheduledAt?: string }) =>
+        api.post('/interviews', data),
+    generateQuestions: (id: string) => api.post(`/interviews/${id}/generate-questions`),
+    updateScores: (id: string, data: { questions: any[]; notes?: string; overallScore?: number }) =>
+        api.put(`/interviews/${id}/scores`, data),
+    complete: (id: string, candidateStatus?: string) =>
+        api.post(`/interviews/${id}/complete`, { status: candidateStatus }),
+};
+
+// Reports API
+export const reportsApi = {
+    summary: () => api.get('/reports/summary'),
+    detailed: (jobId: string) => api.get(`/reports/detailed/${jobId}`),
+};
+
+// AI API
+export const aiApi = {
+    chat: (message: string, context?: string) =>
+        api.post('/ai/chat', { message, context }),
+};
+
+// Company API
+export const companyApi = {
+    get: () => api.get('/company'),
+    updateBranding: (data: { name?: string; logo?: string; primaryColor?: string; secondaryColor?: string }) =>
+        api.put('/company/branding', data),
+};
+
+// Users API
+export const usersApi = {
+    list: () => api.get('/users'),
+    get: (id: string) => api.get(`/users/${id}`),
+    create: (data: { email: string; password: string; name: string; role: string }) =>
+        api.post('/users', data),
+    updateRole: (id: string, role: string) => api.put(`/users/${id}/role`, { role }),
+    toggleStatus: (id: string) => api.put(`/users/${id}/status`),
+    delete: (id: string) => api.delete(`/users/${id}`),
+};
+
+// Activity Logs API
+export const activityLogsApi = {
+    list: (params?: { page?: number; limit?: number; action?: string; userId?: string }) =>
+        api.get('/activity-logs', { params }),
+    stats: () => api.get('/activity-logs/stats'),
+};

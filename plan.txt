@@ -1,0 +1,358 @@
+Product Requirements Document (PRD) – SAHROS 
+Full Name: Strategic AI-Human Resource Operations System  
+Version: Combined (Based on v1.0 and v1.2)  
+Date: January 21, 2026 (Combined Document)  
+Status: In Development  
+Author: AI Assistant (Updated from Original Contributions)  
+Prepared for: NextHR.ai / Trust-HR 
+1. Overview and Vision & Purpose 
+SAHROS (Strategic AI-Human Resource Operations System) is a subscription-based, 
+web-based, AI-powered recruitment platform designed to augment and accelerate the 
+hiring process for SMEs, startups, enterprises, companies, HR professionals, recruiters, 
+and hiring managers. Leveraging Google's Gemini API (Model: gemini-2.5-flash or higher 
+for audio support), SAHROS automates key recruitment stages from job description 
+creation to candidate evaluation and interview preparation. The system reduces manual 
+effort, minimizes bias, and provides data-driven insights to help organizations find the 
+best talent efficiently. 
+Unlike complex enterprise platforms, SAHROS provides enterprise-grade intelligence at 
+SME-friendly costs, combining AI-driven JD creation, resume screening, interview 
+planning, real-time behavioral guidance, chatbots, voice AI, and audit trails. 
+Enhancements include integrations with LinkedIn and email for automated CV sourcing, 
+a fully automated pipeline with minimal manual intervention except for the final interview 
+phase, an AI guidance agent, audio voice recording for candidate responses, role-based 
+user access, multi-client data architecture with a centralized learning repository, and 
+automated branding for client customization. 
+The system reduces manual effort, minimizes bias, and provides data-driven insights to 
+help organizations find the best talent efficiently. Enhancements include integrations 
+with LinkedIn and email for automated CV sourcing, a fully automated pipeline with 
+minimal manual intervention except for the final interview phase, an AI guidance agent, 
+audio voice recording for candidate responses, role-based user access, multi-client data 
+architecture with a centralized learning repository, and automated branding for client 
+customization. It builds a self-learning, scalable AI hiring ecosystem. 
+2. Goals, Objectives, and Success Metrics 
+Business Goals 
+• Reduce Time-to-Hire: Significantly decrease the time from initial application to final 
+interview through full automation of sourcing, screening, and preliminary 
+assessments. Target a 60% reduction overall, with a specific 40% reduction in time 
+spent on candidate screening and sourcing. 
+• Improve Quality of Hire: Provide objective evaluation tools, including audio analysis 
+and AI-enhanced insights from a centralized data repository, to identify best-fit 
+candidates. Aim for 30–40% improvement in quality of hire. 
+• Increase Recruiter Efficiency: Automate repetitive tasks (CV sourcing, screening, 
+question generation, evaluations) and provide role-specific user access to streamline 
+workflows, guided by an AI agent. 
+• Enhance Client Experience: Deliver a branded, user-friendly platform with 
+customizable interfaces and robust data management for multiple clients. 
+• Eliminate bad hire costs (average $100K–$240K per executive role). 
+• Provide bias-free, competency-driven recruitment. 
+• Empower line managers with tools traditionally reserved for HR specialists. 
+Success Metrics 
+• Time Reduction: Target a 40% reduction in time spent on candidate screening and 
+sourcing; overall 60% reduction in time-to-hire. 
+• User Adoption: Achieve high daily active use among client companies, with positive 
+feedback on automation, AI guidance, and branded experience. Target 95% user 
+adoption within 3 months of rollout. 
+• Feedback Score: Maintain a positive user feedback score on the quality and relevance 
+of AI-generated insights, including audio evaluations and repository-enhanced 
+outputs. Relevance of AI-generated insights, including audio evaluations and 
+repository-enhanced outputs. 
+• Client Retention: Achieve high subscription renewal rates through tailored branding 
+and secure, scalable data management. 
+• Bias reduction metrics monitored quarterly. 
+3. User Personas 
+• Helen - HR Manager (Admin/Power User): Helen oversees the entire recruitment 
+process for her company. She needs a high-level overview of all active jobs, candidate 
+pipelines, and key metrics, plus access to activity logs and user management. She 
+values automated integrations, AI guidance, and branded interfaces for reporting to 
+leadership. 
+• Tom - Technical Recruiter (Standard User): Tom manages multiple technical roles. 
+He needs to screen CVs, identify top talent, and prepare for interviews efficiently. He 
+benefits from automated sourcing via LinkedIn/email, voice analysis for evaluations, 
+and a branded, intuitive interface but has limited access to administrative features. 
+• Sarah - IT Administrator (Power User): Sarah manages the SAHROS setup for her 
+company, including user roles, branding configurations, and data security. She needs 
+access to activity logs and integration settings to ensure compliance and 
+performance. 
+4. Core Features 
+F1.0: Dashboard & Analytics 
+The central hub for users to monitor recruitment activities, customized to their role and 
+branded for their company. 
+• F1.1: At-a-Glance Stats: Displays key metrics (total active/historic jobs, total 
+candidates, candidates in AI/Manual interview stages), filtered by user permissions. 
+• F1.2: Candidate Pipeline Visualization: A horizontal bar chart showing candidate 
+distribution across pipeline stages (Sourcing, Screening, AI Interview, Manual 
+Interview). 
+• F1.3: Active & Historical Job Views: Displays the current job session and past jobs, 
+with access restricted based on user roles (e.g., Standard Users see only assigned 
+jobs). 
+• F1.4: AI Guidance Agent Integration: A persistent chatbot providing role-specific 
+suggestions (e.g., "Post JD to LinkedIn?" for Standard Users, "Review user activity?" 
+for Admins), answering queries, and guiding users through the automated pipeline. 
+• F1.5: Activity Logs (Admin Only): Power Users/Admins can view detailed logs of user 
+actions, integration activities, and system events for auditing and compliance. 
+F2.0: Job Description (JD) Management 
+Tools for creating and managing job descriptions, with automated posting capabilities. 
+• F2.1: AI-Powered JD Generation: Users input parameters (Role, Industry, Seniority, 
+Org Structure) to generate tailored job descriptions, formatted for external ads or 
+internal use. Converts vague role inputs into international standard (SHRM or CIPD) 
+performance-driven & competency-based job descriptions that identify the purpose 
+of the position, its accountability based on seniority, industry, organization type while 
+clearly identifying the positions external & internal customers along with key KPIs. 
+• F2.2: JD Upload & Parsing: Users can upload JDs (.txt, .md, .pdf, .docx), which are 
+parsed and loaded as the active job description. 
+• F2.3: Automated JD Posting: Users can opt to post JDs to connected LinkedIn 
+accounts or send via email, initiating automated sourcing. Restricted to authorized 
+users (e.g., Admins or designated Standard Users). 
+• Regional Customization: Adapts JDs and scoring to labor laws (US, EU, MENA, South 
+Asia, etc.) with the option to have the complete app in other foreign languages, like 
+Arabic, Spanish, Japanese. 
+F3.0: Candidate Sourcing & Screening 
+Automates ingestion and analysis of candidate applications from external sources. 
+• F3.1: Integration Connections: Users connect LinkedIn accounts (via OAuth) for JD 
+posting and CV downloading, or email accounts (e.g., Gmail via OAuth, IMAP) to scan 
+inboxes for CVs matching JD keywords. Admins configure and monitor integrations. 
+• F3.2: Automated CV Ingestion: The system polls sources (every 30 minutes) or uses 
+webhooks to fetch and parse CVs (.txt, .md, .pdf, .docx), filtering by JD relevance. 
+Auto-adds candidates to the pipeline. 
+• F3.3: AI-Powered CV Analysis: Using Gemini API, the system analyzes CVs against the 
+JD, generating: 
+o A compatibility score (0-100). 
+o An executive summary. 
+o A structured analysis of experience, skills, achievements, soft skills, and red 
+f
+lags. 
+o Tailored interview questions (Technical, Functional, Behavioural, Leadership). 
+• F3.4: Detailed Candidate Profile View: An expandable view of AI analysis, accessible 
+based on user role permissions. 
+• F3.5: Comparative Candidate Ranking: A bar chart comparing candidate scores, with 
+auto-shortlisting based on configurable thresholds (e.g., >80 score) for AI Interview 
+advancement. 
+F4.0: Automated Psychometric Interview Module 
+A screening layer for cognitive and problem-solving skills, with audio recording support. 
+Based on psychometric testing & DISC leadership evaluation, before human interviews. 
+• F4.1: Contextual Interview Generation: For shortlisted candidates, AI generates 
+tailored assessments based on the JD and CV, including: 
+o Visual Scenarios: Text-based descriptions requiring interpretation. 
+o Multiple-Choice Questions (MCQs): Role-specific problems. 
+o Short-Answer Questions: Probing problem-solving, with text or voice response 
+options. 
+• F4.2: Answer Input Interface: A candidate-facing interface (via secure link) or recruiter 
+interface for inputting answers, including browser-based audio recording with 
+playback preview. 
+• F4.3: AI-Powered Evaluation & Reporting: AI evaluates text or transcribed audio 
+answers, generating: 
+o An overall score, incorporating tone, clarity, and confidence from audio. 
+o A radar chart for Problem Solving, Critical Thinking, Creativity, 
+Communication, and Verbal Delivery. 
+o An "AI Psychologist" summary with feedback on verbal cues (e.g., hesitation, 
+enthusiasm). 
+• F4.4: Automated Advancement: Auto-advances top candidates to manual interviews 
+based on scores, notifying users via the AI agent. 
+F5.0: Manual Interview Co-Pilot 
+A workspace for live interviews, enhanced with audio recording and analysis. 
+• F5.1: Structured Interview Workspace: A panel per candidate with AI-generated 
+questions, accessible based on user role. 
+• F5.2: AI-Generated Answer Pointers: Interviewers request bullet points on ideal 
+answer content. 
+• F5.3: Scoring, Note-Taking, & Audio Recording: Interviewers score answers (1-5), take 
+notes, and record session audio. AI transcribes and analyzes recordings for content, 
+tone, and delivery insights. 
+• F5.4: Hiring Status Management: Interviewers assign statuses (Selected, Shortlisted, 
+Not Selected), with AI recommendations based on evaluations. 
+• Non-Verbal Cue Prompts: Real-time feedback on candidate confidence, avoidance, 
+EQ. 
+F6.0: Reporting & Data Export 
+Features for summarizing and sharing recruitment data. 
+• F6.1: Report Generation: Two report types: 
+o Summary Report: Overview of jobs, candidate totals, and pipeline health. 
+o Detailed Report: Deep-dive into a job, listing candidates and scores, including 
+audio analysis. 
+• F6.2: Printable Report View: Clean, print-friendly reports with client branding. 
+F7.0: System & Usability 
+Features to enhance user experience and system functionality. 
+• F7.1: Session Persistence: Application state (jobs, candidates, history, integrations) 
+saved to localStorage. 
+• F7.2: Downloadable JD: JDs downloadable as .doc files. 
+• F7.3: AI Guidance Agent: A Gemini-powered chatbot providing contextual help and 
+action suggestions, tailored to user roles. 
+• F7.4: Automated Pipeline Control: Configurable settings for automation thresholds, 
+notifications, and polling frequencies, managed by Admins. 
+• F7.5: Client Branding & Registration: On registration, SAHROS auto-incorporates 
+client logos and color schemes into the UI, enhancing brand identity. Admins set up 
+user profiles with role-based permissions. 
+F8.0: Multi-Client Data Architecture 
+Ensures scalability and continuous learning across client instances. 
+• F8.1: Dedicated Client Instances: Each client company has a dedicated 
+server/database for data isolation and security, storing jobs, candidates, and user 
+activity. 
+• F8.2: Centralized Learning Repository: Anonymized, aggregated data (e.g., CV 
+analyses, interview scores) from all clients is stored in a centralized repository to 
+enhance AI model training and improve output quality (e.g., better JD suggestions, 
+refined scoring). 
+• F8.3: Data Privacy & Compliance: Client data is encrypted, with strict access 
+controls. Centralized repository uses anonymized data to comply with GDPR and 
+other regulations. 
+Additional Integrated Features (from v1.0) 
+• Conversational AI – SAHROS ChatBot: Candidate Assistant – 24/7 chatbot for FAQs, 
+interview prep, multilingual support. Interviewer Assistant – Generates probing 
+questions, provides live coaching, summarizes interviews. 
+• Text-to-Speech & Voice AI: Candidate Alignment – Converts JDs into human-like 
+audio briefings, voice application guidance. Employer Alignment – Interview 
+recordings transcribed, AI 'Voice Mirror' ensures tone alignment. 
+• Futuristic Differentiators: AI Sentiment Analysis – Detects tone & intent in candidate 
+answers. Generative AI Job Market Advisor – Salary benchmarks, skill availability. AI
+powered Career Path Mapping – Internal growth trajectories for candidates. 
+Immersive VR Interviews (Future). Blockchain-Verified Credentials – Prevents 
+degree/certificate fraud. Digital Twin Analytics – Workforce planning simulations. 
+5. Technical Requirements and Technology Stack 
+• Frontend: React, TypeScript, Tailwind CSS (Web), React Native (Mobile). UI/UX: 
+Intuitive dashboards, AI-guided workflows. 
+• Backend: Node.js/Express or Google Cloud Functions for integrations (LinkedIn 
+OAuth, email APIs, webhooks), audio storage/processing, and multi-client data 
+management. Python (FastAPI/Django REST) for NLP (spaCy, HuggingFace), Resume 
+Parsing (ElasticSearch), Computer Vision (OpenCV, Mediapipe). 
+• AI Engine: Google Gemini API (Model: gemini-2.5-flash or higher for audio support). 
+• Client-side Libraries: Chart.js, pdf.js, mammoth.js, @google/generative-ai (for chat 
+and audio), browser APIs (MediaRecorder). 
+• Database: Per-client databases (e.g., MongoDB, PostgreSQL) for isolation; 
+centralized repository (e.g., BigQuery) for aggregated learning. PostgreSQL overall. 
+• State Management: React Hooks (useState, useMemo, useEffect) with localStorage 
+persistence. 
+• Integrations: LinkedIn API (OAuth, Jobs API), Email APIs (Gmail/Microsoft 
+Graph/IMAP), Google Cloud Storage for audio. 
+• Security: Role-based access control (RBAC), OAuth for integrations, encryption for 
+data at rest and in transit. Cloud: AWS/GCP. 
+• Deployment: Hybrid web application with backend services, served via a scalable 
+web server. 
+6. Security Protocols 
+• Multi-Factor Authentication (MFA) + biometric login. 
+• AES-256 encryption at rest, TLS 1.3 in transit. 
+• Interview Lock Screen Mode – prevents window switching during interviews. 
+• Immutable Audit Logs – candidate scoring, interviewer actions, compliance tracking. 
+• Candidate data anonymization for bias-checking. 
+• Automated backups with disaster recovery (RPO <1 hr, RTO <4 hrs). 
+• GDPR, CCPA, SOC 2 Type II, ISO 27001 compliance. 
+7. Workflow 
+• Onboarding: Define culture, values, hiring criteria. 
+• JD Creation: AI generates precise job description. 
+• Resume Intake: CV parsing, scoring, red flag detection. 
+• AI Screening Interview: Automated text/audio interview. 
+• Manager Interview: Personalized script + real-time cue guidance. 
+• Decision Support: Hiring recommendation, turnover risk prediction (future). 
+• Audit & Reports: Compliance-ready documentation. 
+8. Phased Roadmap 
+• Phase 1 – Foundation: JD generation, resume scoring, interview builder, reporting. 
+• Phase 2 – Intelligence: Non-verbal cues, AI pre-screen interviews, chatbot 
+integration. 
+• Phase 3 – Scale: Multi-language, advanced analytics, compliance modules. 
+• Phase 4 – Innovation: Turnover risk, succession planning, blockchain, VR interviews. 
+9. Future Considerations (V2.0 and Beyond) 
+• Direct Candidate Interaction: Expand voice-enabled links to full candidate portals. 
+• ATS Integration: Integrate with Applicant Tracking Systems (e.g., Greenhouse, Lever) 
+for seamless data import. 
+• Team Collaboration: Enable multiple recruiters to collaborate on jobs, share notes, 
+and view evaluations. 
+• Advanced Analytics: Track time-in-stage, interviewer consistency, and source 
+effectiveness. 
+• Video Analysis: Extend audio features to video recording and analysis, including facial 
+cues and multi-speaker detection. 
+10. Cost Strategy 
+Cloud-Native Pay-as-You-Grow model. Tiered Pricing for SME and Enterprise. White-label 
+options for consulting firms & HR outsourcing agencies. 
+Detailed Phased Roadmap Breakdown for SAHROS 
+This breakdown expands the high-level 4-phase roadmap into a detailed, actionable 
+development plan. It prioritizes MVP delivery, risk mitigation, iterative value creation, 
+and alignment with the core goals of reducing time-to-hire by 60% and improving hire 
+quality by 30-40%. 
+Phase 1: Foundation (MVP - Core Recruitment Pipeline) 
+Goal: Deliver a functional, stable end-to-end recruitment workflow with strong AI 
+assistance for job creation, sourcing, screening, and basic interviewing. Focus on 
+reliability and user adoption. 
+Duration: 3-4 months 
+Key Features & Deliverables: 
+• JD Management (F2.0 Full): AI-Powered JD Generation, JD Upload & Parsing, 
+Downloadable JD. 
+• Candidate Sourcing & Screening (F3.0 Core): Integration with LinkedIn & Email 
+(OAuth), Automated CV Ingestion, AI-Powered CV Analysis (compatibility score, 
+executive summary, structured analysis, red flags, tailored questions). 
+• Dashboard & Analytics (F1.0 Basic): At-a-Glance Stats, Candidate Pipeline 
+Visualization, Active/Historical Job Views. 
+• Manual Interview Co-Pilot (F5.0 Basic): Structured Interview Workspace, AI
+Generated Answer Pointers, Scoring & Note-Taking. 
+• Reporting & Data Export (F6.0 Basic): Summary and Detailed Reports. 
+• System Foundations: Role-Based Access Control (RBAC), Session Persistence, 
+Client Branding & Registration, Basic AI Guidance Agent. 
+Success Criteria: 
+• 80%+ automation of JD creation and CV screening. 
+• End-to-end workflow completion in under 15 minutes for a single role. 
+• 90% user satisfaction (internal beta). 
+Dependencies: Gemini API integration, Database schema design (per-client isolation). 
+Phase 2: Intelligence (AI-Augmented Screening & Real-Time Guidance) 
+Goal: Transform the system from assistive to intelligent by adding deep candidate 
+evaluation, voice capabilities, and proactive guidance. 
+Duration: 3-4 months (starts after Phase 1 stabilization) 
+Key Features & Deliverables: 
+• Automated Psychometric Interview Module (F4.0 Full): Contextual Interview 
+Generation (MCQs, Short-Answer, Visual Scenarios), Browser-based Audio 
+Recording, AI-Powered Evaluation (radar chart, overall score, tone/confidence 
+analysis, "AI Psychologist" summary). 
+• Manual Interview Co-Pilot Enhancements: Audio Recording & Transcription, AI 
+Analysis of tone/delivery, Non-Verbal Cue Prompts / Sentiment Analysis. 
+• Conversational AI: Full SAHROS ChatBot (Candidate Assistant + Interviewer 
+Assistant). 
+• Text-to-Speech & Voice AI: JD-to-Audio Briefings, 'Voice Mirror' for tone alignment. 
+• AI Guidance Agent (Full): Contextual, role-specific suggestions and proactive 
+coaching. 
+• Comparative Candidate Ranking & Auto-Shortlisting. 
+Success Criteria: 
+• AI Interview evaluation correlates >75% with human interviewer scores. 
+• 50% reduction in time spent on screening interviews. 
+• Positive feedback on voice and sentiment analysis accuracy. 
+Dependencies: Advanced Gemini API usage (audio/video models), MediaRecorder 
+integration. 
+Phase 3: Scale (Multi-Tenant, Compliance & Enterprise Features) 
+Goal: Make the platform production-ready for multiple clients, regions, and high-volume 
+usage while ensuring security and compliance. 
+Duration: 3-4 months 
+Key Features & Deliverables: 
+• Multi-Client Data Architecture (F8.0 Full): Dedicated client instances, Centralized 
+(anonymized) Learning Repository. 
+• Regional Customization: Multi-language support (Arabic, Spanish, Japanese, etc.), 
+Labor law adaptations for JDs and scoring. 
+• Advanced Integrations: Full LinkedIn Jobs API, Email webhooks, Polling 
+optimization. 
+• Security & Compliance: MFA + Biometrics, Interview Lock Screen, Immutable Audit 
+Logs, GDPR/CCPA/SOC 2 readiness. 
+• Dashboard & Reporting Enhancements: Activity Logs (Admin), Advanced filtering, 
+Printable branded reports. 
+• Automated Pipeline Control: Configurable thresholds, notifications, and polling. 
+Success Criteria: 
+• Support 50+ concurrent clients with data isolation. 
+• <1% data breach risk in security audit. 
+• Multi-language accuracy >95% for core workflows. 
+Dependencies: DevOps setup (Kubernetes/Docker), Comprehensive security audit. 
+Phase 4: Innovation (Predictive & Differentiating Capabilities) 
+Goal: Introduce cutting-edge, high-value features that position SAHROS as a category 
+leader. 
+Duration: 4-6 months (Ongoing releases post-Phase 3) 
+Key Features & Deliverables: 
+• Predictive Analytics: Turnover risk prediction, AI-powered Career Path Mapping, 
+Succession Planning. 
+• Advanced AI Features: Generative AI Job Market Advisor (salary benchmarks, skill 
+trends), Digital Twin Analytics for workforce simulation. 
+• Emerging Tech: Blockchain-Verified Credentials, Immersive VR Interviews. 
+• Future Considerations (v2.0+): 
+o ATS Integrations (Greenhouse, Lever). 
+o Direct Candidate Portal with voice/video. 
+o Team Collaboration features. 
+o Video Analysis (facial cues, multi-speaker detection). 
+o Advanced Analytics (time-in-stage, source effectiveness). 
+Success Criteria: 
+• 15-20% improvement in predictive accuracy for turnover risk. 
+• Feature adoption rate >60% for predictive tools. 
+• Competitive differentiation validated through user surveys/win-loss analysis. 
+Dependencies: Access to specialized models (e.g., Gemini for video), Blockchain 
+infrastructure (if pursued), Extensive training data from Phases 1-3. 
+This phased approach ensures early value delivery (Phase 1), progressive intelligence 
+(Phase 2), commercial scalability (Phase 3), and market leadership (Phase 4). Each 
+phase ends with a beta release and user feedback loop.
