@@ -10,6 +10,8 @@ export interface IUser extends Document {
     company: Types.ObjectId;
     createdBy?: Types.ObjectId;
     isActive: boolean;
+    assessmentStatus?: 'PENDING' | 'QUALIFIED' | 'FAILED';
+    assessmentScore?: number;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -50,6 +52,15 @@ const userSchema = new Schema<IUser>(
         isActive: {
             type: Boolean,
             default: true,
+        },
+        assessmentStatus: {
+            type: String,
+            enum: ['PENDING', 'QUALIFIED', 'FAILED'],
+            default: 'PENDING',
+        },
+        assessmentScore: {
+            type: Number,
+            default: 0,
         },
     },
     {

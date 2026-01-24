@@ -16,7 +16,8 @@ import {
     Settings,
     LogOut,
     Shield,
-    Activity
+    Activity,
+    Brain
 } from 'lucide-react';
 
 interface SidebarItem {
@@ -34,6 +35,7 @@ const allSidebarItems: SidebarItem[] = [
     { name: 'Reports', href: '/reports', icon: BarChart2, minRole: 'HR' },
     { name: 'Activity Logs', href: '/activity-logs', icon: Activity, minRole: 'ADMIN' },
     { name: 'User Management', href: '/users', icon: UserCog, minRole: 'ADMIN' },
+    { name: 'Skill Assessment', href: '/assessment', icon: Brain }, // Visible to all
     { name: 'Settings', href: '/settings', icon: Settings },
 ];
 

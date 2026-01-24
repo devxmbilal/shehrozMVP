@@ -10,15 +10,18 @@ router.use(authMiddleware);
 router.get('/summary', async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const companyId = req.user?.company;
+        const isSuperAdmin = req.user?.role === 'SUPER_ADMIN';
+
+        const jobFilter: any = isSuperAdmin ? {} : { company: companyId };
 
         // Get job stats
         const [totalJobs, activeJobs] = await Promise.all([
-            Job.countDocuments({ company: companyId }),
-            Job.countDocuments({ company: companyId, status: 'ACTIVE' }),
+            Job.countDocuments(jobFilter),
+            Job.countDocuments({ ...jobFilter, status: 'ACTIVE' }),
         ]);
 
-        // Get all job IDs for this company
-        const jobs = await Job.find({ company: companyId }).select('_id');
+        // Get all job IDs
+        const jobs = await Job.find(jobFilter).select('_id');
         const jobIds = jobs.map((j) => j._id);
 
         // Get candidate stats
@@ -43,9 +46,10 @@ router.get('/summary', async (req: AuthRequest, res: Response): Promise<void> =>
         const totalCandidates = Object.values(candidatesByStage).reduce((a: number, b: number) => a + b, 0);
 
         // Get interview stats
+        const interviewFilter: any = isSuperAdmin ? {} : { interviewer: req.user?._id };
         const [scheduledInterviews, completedInterviews] = await Promise.all([
-            Interview.countDocuments({ interviewer: req.user?._id, status: 'SCHEDULED' }),
-            Interview.countDocuments({ interviewer: req.user?._id, status: 'COMPLETED' }),
+            Interview.countDocuments({ ...interviewFilter, status: 'SCHEDULED' }),
+            Interview.countDocuments({ ...interviewFilter, status: 'COMPLETED' }),
         ]);
 
         res.json({

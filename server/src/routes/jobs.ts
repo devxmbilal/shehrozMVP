@@ -15,8 +15,9 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const { status, search } = req.query;
         const companyId = req.user?.company;
+        const isSuperAdmin = req.user?.role === 'SUPER_ADMIN';
 
-        const filter: Record<string, unknown> = { company: companyId };
+        const filter: Record<string, unknown> = isSuperAdmin ? {} : { company: companyId };
 
         if (status) {
             filter.status = status;

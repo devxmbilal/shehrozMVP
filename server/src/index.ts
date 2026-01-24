@@ -18,6 +18,9 @@ import reportRoutes from './routes/reports';
 import aiRoutes from './routes/ai';
 import userRoutes from './routes/users';
 import activityLogRoutes from './routes/activityLogs';
+import emailRoutes from './routes/email';
+import publicRoutes from './routes/public';
+import assessmentRoutes from './routes/assessment';
 
 const app: Application = express();
 const PORT = process.env.PORT || 5000;
@@ -47,6 +50,9 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/activity-logs', activityLogRoutes);
+app.use('/api/email', emailRoutes);
+app.use('/api/public', publicRoutes);
+app.use('/api/assessment', assessmentRoutes);
 
 // 404 Handler
 app.use((req: Request, res: Response) => {

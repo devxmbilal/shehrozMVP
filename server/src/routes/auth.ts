@@ -102,6 +102,7 @@ router.post(
             // Find user with company
             const user = await User.findOne({ email }).populate('company');
             if (!user) {
+                console.log(`Login failed: User not found for email ${email}`);
                 res.status(401).json({ error: 'Invalid credentials' });
                 return;
             }
@@ -109,6 +110,7 @@ router.post(
             // Verify password
             const isMatch = await bcrypt.compare(password, user.password);
             if (!isMatch) {
+                console.log(`Login failed: Password mismatch for user ${email}`);
                 res.status(401).json({ error: 'Invalid credentials' });
                 return;
             }

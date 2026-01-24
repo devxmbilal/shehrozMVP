@@ -123,3 +123,19 @@ export const activityLogsApi = {
         api.get('/activity-logs', { params }),
     stats: () => api.get('/activity-logs/stats'),
 };
+
+// Email API
+export const emailApi = {
+    sendJD: (data: { jobId: string; recipients: string[]; message?: string }) =>
+        api.post('/email/send-jd', data),
+};
+
+// Public API (no auth required)
+export const publicApi = {
+    getJob: (id: string) => api.get(`/public/jobs/${id}`),
+};
+
+export const assessmentApi = {
+    getQuestions: () => api.get('/assessment/questions'),
+    submit: (answers: Record<string, number>) => api.post('/assessment/submit', { answers }),
+};
