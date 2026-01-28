@@ -122,104 +122,107 @@ export default function UsersPage() {
     return (
         <div className="animate-fadeIn">
             {/* Header */}
-            <div className="flex items-center justify-between mb-8">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-6 mb-10">
                 <div>
-                    <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                        <Users className="w-8 h-8 text-blue-500" />
-                        User Management
+                    <h1 className="text-4xl font-black uppercase tracking-tight flex items-center gap-4" style={{ color: 'var(--text)' }}>
+                        <Users className="w-10 h-10 text-blue-600" />
+                        Access Control
                     </h1>
-                    <p className="text-slate-400 mt-1">Manage users and their roles</p>
+                    <p className="opacity-60 mt-1 font-medium italic">Manage organization members and permission hierarchies</p>
                 </div>
                 <button
                     onClick={() => setShowAddModal(true)}
-                    className="btn btn-primary flex items-center gap-2"
+                    className="p-3 px-6 rounded-xl bg-blue-600 text-white shadow-xl shadow-blue-600/20 flex items-center gap-2 font-black uppercase text-[10px] tracking-widest hover:scale-[1.02] transition-transform"
                 >
-                    <Plus className="w-5 h-5" />
-                    Add User
+                    <Plus className="w-4 h-4" />
+                    Provision User
                 </button>
             </div>
 
             {/* Users Table */}
-            <div className="card overflow-hidden">
-                <table className="w-full">
-                    <thead className="bg-slate-700/50">
-                        <tr>
-                            <th className="text-left p-4 text-slate-300 font-medium">User</th>
-                            <th className="text-left p-4 text-slate-300 font-medium">Role</th>
-                            <th className="text-left p-4 text-slate-300 font-medium">Status</th>
-                            <th className="text-left p-4 text-slate-300 font-medium">Joined</th>
-                            <th className="text-right p-4 text-slate-300 font-medium">Actions</th>
+            <div className="card shadow-2xl overflow-hidden border-none p-0 bg-slate-500/[0.02]">
+                <table className="w-full border-collapse">
+                    <thead>
+                        <tr className="bg-slate-500/5">
+                            <th className="text-left p-6 text-[10px] font-black uppercase tracking-widest opacity-60">Identity Domain</th>
+                            <th className="text-left p-6 text-[10px] font-black uppercase tracking-widest opacity-60">Security Level</th>
+                            <th className="text-left p-6 text-[10px] font-black uppercase tracking-widest opacity-60">Status</th>
+                            <th className="text-left p-6 text-[10px] font-black uppercase tracking-widest opacity-60">Provisioned At</th>
+                            <th className="text-right p-6 text-[10px] font-black uppercase tracking-widest opacity-60">Operations</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-700/50">
+                    <tbody className="divide-y divide-slate-500/5">
                         {users.map((user) => {
                             const RoleIcon = roleIcons[user.role];
                             const isCurrentUser = user._id === currentUser?.id || user.id === currentUser?.id;
                             return (
-                                <tr key={user._id || user.id} className="hover:bg-slate-700/30 transition-colors">
-                                    <td className="p-4">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold">
+                                <tr key={user._id || user.id} className="hover:bg-blue-600/[0.02] transition-colors group">
+                                    <td className="p-6">
+                                        <div className="flex items-center gap-4">
+                                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-black shadow-lg shadow-blue-500/20 text-lg uppercase">
                                                 {user.name.charAt(0)}
                                             </div>
                                             <div>
-                                                <p className="font-medium text-white">
+                                                <p className="font-bold text-sm uppercase tracking-tight" style={{ color: 'var(--text)' }}>
                                                     {user.name}
-                                                    {isCurrentUser && <span className="text-xs text-blue-400 ml-2">(You)</span>}
+                                                    {isCurrentUser && <span className="text-[10px] text-blue-500 font-black ml-2 px-1.5 py-0.5 bg-blue-500/10 rounded uppercase tracking-widest">Self</span>}
                                                 </p>
-                                                <p className="text-sm text-slate-400">{user.email}</p>
+                                                <p className="text-[10px] font-black opacity-30 uppercase tracking-tighter">{user.email}</p>
                                             </div>
                                         </div>
                                     </td>
-                                    <td className="p-4">
+                                    <td className="p-6">
                                         {canManageUser(user) && !isCurrentUser ? (
                                             <select
                                                 value={user.role}
                                                 onChange={(e) => handleChangeRole(user._id || user.id, e.target.value as UserRole)}
-                                                className={`px-3 py-1 rounded-full text-sm border ${roleColors[user.role]} bg-transparent cursor-pointer`}
+                                                className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all cursor-pointer bg-white/5 ${roleColors[user.role]}`}
+                                                style={{ background: 'var(--surface-hover)', borderColor: 'var(--surface-border)' }}
                                             >
-                                                {currentUser?.role === 'SUPER_ADMIN' && <option value="ADMIN">Admin</option>}
-                                                <option value="HR">HR</option>
-                                                <option value="USER">User</option>
+                                                {currentUser?.role === 'SUPER_ADMIN' && <option value="ADMIN">ADMINISTRATOR</option>}
+                                                <option value="HR">RECRUITER / HR</option>
+                                                <option value="USER">GUEST / USER</option>
                                             </select>
                                         ) : (
-                                            <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm border ${roleColors[user.role]}`}>
-                                                <RoleIcon className="w-4 h-4" />
+                                            <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-black border uppercase tracking-widest ${roleColors[user.role]}`}>
+                                                <RoleIcon className="w-3.5 h-3.5" />
                                                 {user.role.replace('_', ' ')}
                                             </span>
                                         )}
                                     </td>
-                                    <td className="p-4">
+                                    <td className="p-6">
                                         {user.isActive !== false ? (
-                                            <span className="inline-flex items-center gap-1 text-green-400">
-                                                <Check className="w-4 h-4" />
+                                            <span className="inline-flex items-center gap-2 text-[10px] font-black uppercase text-green-500 bg-green-500/10 px-3 py-1.5 rounded-lg tracking-widest">
+                                                <Check className="w-3.5 h-3.5" />
                                                 Active
                                             </span>
                                         ) : (
-                                            <span className="inline-flex items-center gap-1 text-red-400">
-                                                <X className="w-4 h-4" />
-                                                Inactive
+                                            <span className="inline-flex items-center gap-2 text-[10px] font-black uppercase text-red-500 bg-red-500/10 px-3 py-1.5 rounded-lg tracking-widest">
+                                                <X className="w-3.5 h-3.5" />
+                                                Deactivated
                                             </span>
                                         )}
                                     </td>
-                                    <td className="p-4 text-slate-400">
-                                        {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '-'}
+                                    <td className="p-6">
+                                        <div className="text-[10px] font-black uppercase tracking-widest opacity-40">
+                                            {user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '-'}
+                                        </div>
                                     </td>
-                                    <td className="p-4 text-right">
+                                    <td className="p-6 text-right">
                                         {canManageUser(user) && !isCurrentUser && (
-                                            <div className="flex items-center justify-end gap-2">
+                                            <div className="flex items-center justify-end gap-3">
                                                 <button
                                                     onClick={() => handleToggleStatus(user._id || user.id)}
-                                                    className={`p-2 rounded-lg ${user.isActive !== false ? 'hover:bg-red-500/20 text-red-400' : 'hover:bg-green-500/20 text-green-400'}`}
-                                                    title={user.isActive !== false ? 'Deactivate' : 'Activate'}
+                                                    className={`p-2.5 rounded-xl transition-all border border-transparent ${user.isActive !== false ? 'hover:bg-red-500/10 text-red-500 hover:border-red-500/20' : 'hover:bg-green-500/10 text-green-500 hover:border-green-500/20'}`}
+                                                    title={user.isActive !== false ? 'Restrict Access' : 'Restore Access'}
                                                 >
                                                     {user.isActive !== false ? <X className="w-4 h-4" /> : <Check className="w-4 h-4" />}
                                                 </button>
                                                 {currentUser?.role === 'SUPER_ADMIN' && (
                                                     <button
                                                         onClick={() => handleDelete(user._id || user.id)}
-                                                        className="p-2 rounded-lg hover:bg-red-500/20 text-red-400"
-                                                        title="Delete"
+                                                        className="p-2.5 rounded-xl hover:bg-red-600 text-red-500 hover:text-white transition-all shadow-lg hover:shadow-red-600/20 border border-transparent hover:border-red-600/20"
+                                                        title="Purge Record"
                                                     >
                                                         <Trash2 className="w-4 h-4" />
                                                     </button>
@@ -236,70 +239,80 @@ export default function UsersPage() {
 
             {/* Add User Modal */}
             {showAddModal && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
-                    <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 w-full max-w-md">
-                        <h2 className="text-xl font-semibold text-white mb-4">Add New User</h2>
-                        <form onSubmit={handleAddUser} className="space-y-4">
-                            <div>
-                                <label className="block text-sm text-slate-400 mb-1">Name</label>
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md flex items-center justify-center z-50 p-4">
+                    <div className="bg-slate-800 border-none rounded-3xl p-10 w-full max-w-md shadow-2xl relative overflow-hidden"
+                        style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}>
+                        <div className="absolute top-0 left-0 w-full h-1.5 bg-blue-600 drop-shadow-[0_0_10px_rgba(59,130,246,0.5)]"></div>
+
+                        <h2 className="text-3xl font-black mb-2 uppercase tracking-tight" style={{ color: 'var(--text)' }}>New Provision</h2>
+                        <p className="opacity-40 text-[10px] font-black uppercase tracking-widest mb-10 italic">Grant workspace access to a new team member</p>
+
+                        <form onSubmit={handleAddUser} className="space-y-6">
+                            <div className="space-y-2">
+                                <label className="input-label ml-1">Full Legal Name</label>
                                 <input
                                     type="text"
                                     value={formData.name}
                                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                    className="input w-full"
+                                    className="input font-bold py-4 border-none shadow-inner"
+                                    placeholder="e.g. Johnathan Doe"
                                     required
                                 />
                             </div>
-                            <div>
-                                <label className="block text-sm text-slate-400 mb-1">Email</label>
+                            <div className="space-y-2">
+                                <label className="input-label ml-1">Workspace Email</label>
                                 <input
                                     type="email"
                                     value={formData.email}
                                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                    className="input w-full"
+                                    className="input font-bold py-4 border-none shadow-inner"
+                                    placeholder="john@organization.com"
                                     required
                                 />
                             </div>
-                            <div>
-                                <label className="block text-sm text-slate-400 mb-1">Password</label>
+                            <div className="space-y-2">
+                                <label className="input-label ml-1">Access Credentials (Password)</label>
                                 <input
                                     type="password"
                                     value={formData.password}
                                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                                    className="input w-full"
+                                    className="input font-bold py-4 border-none shadow-inner"
+                                    placeholder="••••••••"
                                     minLength={6}
                                     required
                                 />
                             </div>
-                            <div>
-                                <label className="block text-sm text-slate-400 mb-1">Role</label>
+                            <div className="space-y-2">
+                                <label className="input-label ml-1">Permission Tier</label>
                                 <select
                                     value={formData.role}
                                     onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
-                                    className="input w-full"
+                                    className="input font-bold py-4 border-none shadow-inner cursor-pointer"
                                 >
-                                    {currentUser?.role === 'SUPER_ADMIN' && <option value="ADMIN">Admin</option>}
-                                    <option value="HR">HR</option>
-                                    <option value="USER">User</option>
+                                    {currentUser?.role === 'SUPER_ADMIN' && <option value="ADMIN">ADMINISTRATOR</option>}
+                                    <option value="HR">RECRUITER / HR</option>
+                                    <option value="USER">GUEST / USER</option>
                                 </select>
                             </div>
                             {formError && (
-                                <p className="text-red-400 text-sm">{formError}</p>
+                                <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-[10px] font-black uppercase tracking-widest animate-shake">
+                                    {formError}
+                                </div>
                             )}
-                            <div className="flex gap-3 pt-4">
+                            <div className="flex gap-4 pt-6">
                                 <button
                                     type="button"
                                     onClick={() => setShowAddModal(false)}
-                                    className="btn btn-ghost flex-1"
+                                    className="btn btn-secondary flex-1 py-4 font-black uppercase text-[10px] tracking-widest"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={submitting}
-                                    className="btn btn-primary flex-1"
+                                    className="btn btn-primary flex-1 py-4 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-blue-600/20"
                                 >
-                                    {submitting ? 'Creating...' : 'Create User'}
+                                    {submitting ? 'Encrypting...' : 'Provision Access'}
                                 </button>
                             </div>
                         </form>

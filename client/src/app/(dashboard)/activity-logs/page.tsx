@@ -124,82 +124,95 @@ export default function ActivityLogsPage() {
     return (
         <div className="animate-fadeIn">
             {/* Header */}
-            <div className="mb-8">
-                <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                    <Activity className="w-8 h-8 text-blue-500" />
-                    Activity Logs
-                </h1>
-                <p className="text-slate-400 mt-1">Track all user actions in the system</p>
+            <div className="mb-10 flex flex-col sm:flex-row items-center justify-between gap-6">
+                <div>
+                    <h1 className="text-4xl font-black uppercase tracking-tight flex items-center gap-4" style={{ color: 'var(--text)' }}>
+                        <Activity className="w-10 h-10 text-blue-600" />
+                        Audit Trail
+                    </h1>
+                    <p className="opacity-60 mt-1 font-medium italic">Comprehensive log of all administrative and automated actions</p>
+                </div>
+
+                {/* Filter */}
+                <div className="relative group w-full sm:w-auto">
+                    <select
+                        value={filter}
+                        onChange={(e) => setFilter(e.target.value)}
+                        className="input py-3 pl-4 pr-10 font-black text-[10px] uppercase tracking-widest border-none bg-slate-500/5 hover:bg-slate-500/10 transition-all cursor-pointer appearance-none shadow-sm min-w-[200px]"
+                    >
+                        <option value="">Filter Actions: All</option>
+                        <option value="CREATE_JOB">Create Job</option>
+                        <option value="UPDATE_JOB">Update Job</option>
+                        <option value="UPLOAD_CV">Upload CV</option>
+                        <option value="ANALYZE_CV">Analyze CV</option>
+                        <option value="CREATE_INTERVIEW">Create Interview</option>
+                        <option value="CREATE_USER">Create User</option>
+                        <option value="LOGIN">Security: Login</option>
+                    </select>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                        <ChevronRight className="w-4 h-4 rotate-90" />
+                    </div>
+                </div>
             </div>
 
             {/* Stats Cards */}
             {stats && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                    <div className="card">
-                        <p className="text-slate-400 text-sm">Today's Activity</p>
-                        <p className="text-2xl font-bold text-white">{stats.totalToday}</p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+                    <div className="card shadow-xl group hover:scale-[1.02] transition-transform">
+                        <p className="opacity-40 text-[10px] font-black uppercase tracking-widest mb-2">Today's Volume</p>
+                        <p className="text-4xl font-black text-blue-600 group-hover:drop-shadow-[0_0_10px_rgba(59,130,246,0.2)]">{stats.totalToday}</p>
                     </div>
-                    <div className="card">
-                        <p className="text-slate-400 text-sm">This Week</p>
-                        <p className="text-2xl font-bold text-white">{stats.totalWeek}</p>
+                    <div className="card shadow-xl group hover:scale-[1.02] transition-transform">
+                        <p className="opacity-40 text-[10px] font-black uppercase tracking-widest mb-2">Weekly Velocity</p>
+                        <p className="text-4xl font-black text-purple-600 group-hover:drop-shadow-[0_0_10px_rgba(168,85,247,0.2)]">{stats.totalWeek}</p>
                     </div>
-                    <div className="card">
-                        <p className="text-slate-400 text-sm">Total Records</p>
-                        <p className="text-2xl font-bold text-white">{pagination.total}</p>
+                    <div className="card shadow-xl group hover:scale-[1.02] transition-transform">
+                        <p className="opacity-40 text-[10px] font-black uppercase tracking-widest mb-2">Archive Total</p>
+                        <p className="text-4xl font-black uppercase py-0.5" style={{ color: 'var(--text)' }}>{pagination.total}</p>
                     </div>
                 </div>
             )}
 
-            {/* Filter */}
-            <div className="mb-6">
-                <select
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                    className="input w-48"
-                >
-                    <option value="">All Actions</option>
-                    <option value="CREATE_JOB">Create Job</option>
-                    <option value="UPDATE_JOB">Update Job</option>
-                    <option value="UPLOAD_CV">Upload CV</option>
-                    <option value="ANALYZE_CV">Analyze CV</option>
-                    <option value="CREATE_INTERVIEW">Create Interview</option>
-                    <option value="CREATE_USER">Create User</option>
-                    <option value="LOGIN">Login</option>
-                </select>
-            </div>
-
             {/* Logs Table */}
-            <div className="card overflow-hidden">
-                <table className="w-full">
-                    <thead className="bg-slate-700/50">
-                        <tr>
-                            <th className="text-left p-4 text-slate-300 font-medium">Action</th>
-                            <th className="text-left p-4 text-slate-300 font-medium">User</th>
-                            <th className="text-left p-4 text-slate-300 font-medium">Details</th>
-                            <th className="text-left p-4 text-slate-300 font-medium">Time</th>
+            <div className="card shadow-2xl overflow-hidden border-none p-0 bg-slate-500/[0.02]">
+                <table className="w-full border-collapse">
+                    <thead>
+                        <tr className="bg-slate-500/5">
+                            <th className="text-left p-6 text-[10px] font-black uppercase tracking-widest opacity-60">Action Category</th>
+                            <th className="text-left p-6 text-[10px] font-black uppercase tracking-widest opacity-60">Identity</th>
+                            <th className="text-left p-6 text-[10px] font-black uppercase tracking-widest opacity-60">Operation Details</th>
+                            <th className="text-left p-6 text-[10px] font-black uppercase tracking-widest opacity-60">Timestamp</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-700/50">
+                    <tbody className="divide-y divide-slate-500/5">
                         {logs.map((log) => {
                             const Icon = actionIcons[log.action] || Activity;
                             const color = actionColors[log.action] || 'text-slate-400';
                             return (
-                                <tr key={log._id} className="hover:bg-slate-700/30">
-                                    <td className="p-4">
-                                        <div className="flex items-center gap-2">
-                                            <Icon className={`w-4 h-4 ${color}`} />
-                                            <span className={color}>{formatAction(log.action)}</span>
+                                <tr key={log._id} className="hover:bg-blue-600/[0.02] transition-colors group">
+                                    <td className="p-6">
+                                        <div className="flex items-center gap-4">
+                                            <div className="p-2.5 rounded-xl bg-slate-500/5 group-hover:bg-blue-600/5 transition-colors">
+                                                <Icon className={`w-4 h-4 ${color}`} />
+                                            </div>
+                                            <span className={`${color} text-xs font-black uppercase tracking-widest`}>{formatAction(log.action)}</span>
                                         </div>
                                     </td>
-                                    <td className="p-4">
-                                        <p className="text-white">{log.user?.name || 'Unknown'}</p>
-                                        <p className="text-xs text-slate-400">{log.user?.email}</p>
+                                    <td className="p-6">
+                                        <div className="flex flex-col">
+                                            <span className="text-sm font-bold uppercase tracking-tight" style={{ color: 'var(--text)' }}>{log.user?.name || 'Automated System'}</span>
+                                            <span className="text-[10px] font-black opacity-30 uppercase tracking-tighter">{log.user?.email}</span>
+                                        </div>
                                     </td>
-                                    <td className="p-4 text-slate-300">
-                                        {log.details || log.entity}
+                                    <td className="p-6">
+                                        <div className="text-xs font-medium opacity-70 group-hover:opacity-100 transition-opacity" style={{ color: 'var(--text)' }}>
+                                            {log.details || log.entity}
+                                        </div>
                                     </td>
-                                    <td className="p-4 text-slate-400 text-sm">
-                                        {formatTime(log.createdAt)}
+                                    <td className="p-6">
+                                        <div className="text-[10px] font-black uppercase tracking-widest opacity-40">
+                                            {formatTime(log.createdAt)}
+                                        </div>
                                     </td>
                                 </tr>
                             );
@@ -210,24 +223,24 @@ export default function ActivityLogsPage() {
 
             {/* Pagination */}
             {pagination.pages > 1 && (
-                <div className="flex items-center justify-between mt-4">
-                    <p className="text-slate-400 text-sm">
-                        Page {pagination.page} of {pagination.pages}
+                <div className="flex items-center justify-between mt-8 p-4 rounded-2xl bg-slate-500/5">
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 italic">
+                        Batch Control / View {pagination.page} <span className="mx-2">::</span> Archive {pagination.pages}
                     </p>
-                    <div className="flex gap-2">
+                    <div className="flex gap-4">
                         <button
                             onClick={() => fetchLogs(pagination.page - 1)}
                             disabled={pagination.page <= 1}
-                            className="btn btn-ghost disabled:opacity-50"
+                            className="p-3 rounded-xl bg-slate-500/5 hover:bg-slate-500/10 disabled:opacity-20 transition-all border border-transparent hover:border-slate-500/10 shadow-sm"
                         >
-                            <ChevronLeft className="w-4 h-4" />
+                            <ChevronLeft className="w-5 h-5" />
                         </button>
                         <button
                             onClick={() => fetchLogs(pagination.page + 1)}
                             disabled={pagination.page >= pagination.pages}
-                            className="btn btn-ghost disabled:opacity-50"
+                            className="p-3 rounded-xl bg-slate-500/5 hover:bg-slate-500/10 disabled:opacity-20 transition-all border border-transparent hover:border-slate-500/10 shadow-sm"
                         >
-                            <ChevronRight className="w-4 h-4" />
+                            <ChevronRight className="w-5 h-5" />
                         </button>
                     </div>
                 </div>

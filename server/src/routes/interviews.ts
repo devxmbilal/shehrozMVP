@@ -196,6 +196,17 @@ router.post('/:id/complete', param('id').isMongoId(), async (req: AuthRequest, r
             });
         }
 
+        if (candidateStatus === 'SELECTED') {
+            const { triggerWebhook } = await import('../utils/webhook');
+            const candidate = await Candidate.findById(interview.candidate);
+            await triggerWebhook('CANDIDATE_SELECTED', {
+                candidateId: interview.candidate,
+                name: candidate?.name,
+                email: candidate?.email,
+                overallScore: interview.overallScore
+            });
+        }
+
         res.json({ interview });
     } catch (error) {
         console.error('Complete interview error:', error);

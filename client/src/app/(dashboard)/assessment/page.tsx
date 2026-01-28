@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { assessmentApi } from '@/lib/api';
 import Quiz from '@/components/Quiz';
 import { useAuth } from '@/context/AuthContext';
-import { Brain, checkCircle, CheckCircle, XCircle, Play } from 'lucide-react';
+import { Brain, CheckCircle, XCircle, Play } from 'lucide-react';
 
 type AssessmentState = 'START' | 'QUIZ' | 'RESULT';
 
@@ -18,7 +18,7 @@ interface QuizResult {
 }
 
 export default function AssessmentPage() {
-    const { user, refreshUser } = useAuth(); // refreshUser needed to update status in context if we passed
+    const { user } = useAuth();
     const [status, setStatus] = useState<AssessmentState>('START');
     const [questions, setQuestions] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
@@ -67,35 +67,45 @@ export default function AssessmentPage() {
     if (status === 'START') {
         return (
             <div className="max-w-2xl mx-auto pt-10 animate-fadeIn">
-                <div className="text-center mb-10">
-                    <div className="w-20 h-20 bg-blue-500/20 rounded-3xl flex items-center justify-center mx-auto mb-6 text-blue-400">
-                        <Brain className="w-10 h-10" />
+                <div className="text-center mb-12">
+                    <div className="w-24 h-24 bg-blue-600/10 rounded-3xl flex items-center justify-center mx-auto mb-8 text-blue-600 shadow-xl shadow-blue-600/5">
+                        <Brain className="w-12 h-12" />
                     </div>
-                    <h1 className="text-4xl font-bold text-white mb-4">Skill Assessment</h1>
-                    <p className="text-slate-400 text-lg">
-                        Verify your technical knowledge and qualify for the next interview stage.
+                    <h1 className="text-4xl font-black uppercase tracking-tight mb-2" style={{ color: 'var(--text)' }}>Vetting Protocol</h1>
+                    <p className="opacity-60 text-lg font-medium italic">
+                        Validate technical proficiency and qualify for advanced placement.
                     </p>
                 </div>
 
-                <div className="bg-slate-800/50 rounded-2xl border border-slate-700 p-8 shadow-xl">
-                    <h3 className="text-xl font-semibold text-white mb-4">Assessment Rules</h3>
-                    <ul className="space-y-4 mb-8 text-slate-300">
-                        <li className="flex items-start gap-3">
-                            <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center text-sm font-bold flex-shrink-0">1</span>
-                            You will be presented with 10 multiple-choice questions.
+                <div className="card shadow-2xl p-10 relative overflow-hidden">
+                    <div className="absolute top-0 left-0 w-full h-1 bg-blue-600 opacity-20"></div>
+                    <h3 className="text-xl font-black uppercase tracking-widest mb-8 opacity-40">System Requirements</h3>
+                    <ul className="space-y-6 mb-12">
+                        <li className="flex items-start gap-4">
+                            <span className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xs font-black flex-shrink-0 shadow-lg shadow-blue-600/20 uppercase tracking-tighter">01</span>
+                            <div className="flex flex-col">
+                                <span className="font-bold text-sm uppercase tracking-tight" style={{ color: 'var(--text)' }}>Objective Evaluation</span>
+                                <span className="text-[10px] font-black opacity-30 uppercase tracking-widest mt-0.5">10 algorithmically selected questions</span>
+                            </div>
                         </li>
-                        <li className="flex items-start gap-3">
-                            <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center text-sm font-bold flex-shrink-0">2</span>
-                            Questions cover Technical skills (React, Node.js) and Soft Skills.
+                        <li className="flex items-start gap-4">
+                            <span className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xs font-black flex-shrink-0 shadow-lg shadow-blue-600/20 uppercase tracking-tighter">02</span>
+                            <div className="flex flex-col">
+                                <span className="font-bold text-sm uppercase tracking-tight" style={{ color: 'var(--text)' }}>Domain Coverage</span>
+                                <span className="text-[10px] font-black opacity-30 uppercase tracking-widest mt-0.5">Fullstack Engineering & Behavioral dynamics</span>
+                            </div>
                         </li>
-                        <li className="flex items-start gap-3">
-                            <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center text-sm font-bold flex-shrink-0">3</span>
-                            You need a score of <span className="text-white font-bold">9 out of 10</span> to qualify.
+                        <li className="flex items-start gap-4">
+                            <span className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xs font-black flex-shrink-0 shadow-lg shadow-blue-600/20 uppercase tracking-tighter">03</span>
+                            <div className="flex flex-col">
+                                <span className="font-bold text-sm uppercase tracking-tight" style={{ color: 'var(--text)' }}>Compliance Threshold</span>
+                                <span className="text-[10px] font-black opacity-30 uppercase tracking-widest mt-0.5">Minimum score requirement: <span className="text-blue-600 font-black">90% accuracy</span></span>
+                            </div>
                         </li>
                     </ul>
 
                     {error && (
-                        <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 mb-6 text-center">
+                        <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-500 mb-8 text-center font-black uppercase text-[10px] tracking-widest animate-shake">
                             {error}
                         </div>
                     )}
@@ -104,13 +114,16 @@ export default function AssessmentPage() {
                         <button
                             onClick={handleStart}
                             disabled={loading}
-                            className="btn btn-primary px-8 py-3 text-lg w-full sm:w-auto"
+                            className="btn btn-primary px-10 py-5 text-sm w-full font-black uppercase tracking-[0.2em] shadow-2xl shadow-blue-600/30 group"
                         >
                             {loading ? (
-                                <span className="animate-spin">⟳ Loading...</span>
+                                <span className="flex items-center justify-center gap-3">
+                                    <span className="animate-spin text-xl">⟳</span>
+                                    Syncing protocol...
+                                </span>
                             ) : (
-                                <span className="flex items-center gap-2">
-                                    Start Assessment <Play className="w-5 h-5" />
+                                <span className="flex items-center justify-center gap-3">
+                                    Initialize Vetting <Play className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                                 </span>
                             )}
                         </button>
@@ -137,49 +150,48 @@ export default function AssessmentPage() {
     if (status === 'RESULT' && result) {
         return (
             <div className="max-w-xl mx-auto pt-10 text-center animate-fadeIn">
-                <div className={`w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 ${result.passed
-                        ? 'bg-green-500/20 text-green-400'
-                        : 'bg-red-500/20 text-red-400'
+                <div className={`w-28 h-28 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl ${result.passed
+                    ? 'bg-green-500/10 text-green-500 shadow-green-500/10'
+                    : 'bg-red-500/10 text-red-500 shadow-red-500/10'
                     }`}>
                     {result.passed ? (
-                        <CheckCircle className="w-12 h-12" />
+                        <CheckCircle className="w-14 h-14" />
                     ) : (
-                        <XCircle className="w-12 h-12" />
+                        <XCircle className="w-14 h-14" />
                     )}
                 </div>
 
-                <h1 className="text-3xl font-bold text-white mb-2">
-                    {result.passed ? 'Assessment Passed!' : 'Assessment Failed'}
+                <h1 className="text-4xl font-black uppercase tracking-tight mb-4" style={{ color: 'var(--text)' }}>
+                    {result.passed ? 'Protocol Passed' : 'Minimum Threshold Not Met'}
                 </h1>
 
-                <p className="text-slate-400 mb-8 max-w-sm mx-auto">
+                <p className="opacity-40 text-sm font-bold uppercase tracking-widest mb-12 max-w-sm mx-auto italic">
                     {result.message}
                 </p>
 
-                <div className="bg-slate-800 rounded-2xl p-6 border border-slate-700 mb-8">
-                    <div className="text-sm text-slate-400 mb-2">Your Score</div>
-                    <div className={`text-5xl font-bold mb-2 ${result.passed ? 'text-green-400' : 'text-red-400'
-                        }`}>
-                        {result.score} <span className="text-2xl text-slate-500">/ {result.total}</span>
+                <div className="card shadow-2xl p-8 mb-12 relative overflow-hidden" style={{ background: 'var(--surface-hover)' }}>
+                    <div className="text-[10px] font-black uppercase tracking-widest opacity-30 mb-4 italic">Performance data sync</div>
+                    <div className={`text-7xl font-black mb-4 tracking-tighter ${result.passed ? 'text-green-500' : 'text-red-500'}`}>
+                        {result.score}<span className="text-2xl opacity-20 ml-2">/ {result.total}</span>
                     </div>
 
-                    <div className="text-sm mt-4 p-2 rounded-lg bg-slate-700/50 inline-block px-4">
-                        Required to pass: 9
+                    <div className="text-[10px] font-black mt-4 p-3 rounded-xl bg-slate-500/5 text-blue-600 inline-block px-8 uppercase tracking-[0.2em] border border-blue-600/10">
+                        Accuracy Tier: {result.passed ? 'Elite' : 'Insufficient'}
                     </div>
                 </div>
 
-                <div className="flex gap-4 justify-center">
+                <div className="flex flex-col sm:flex-row gap-4 justify-center">
                     <button
                         onClick={() => setStatus('START')}
-                        className="btn btn-secondary"
+                        className="btn btn-secondary px-8 font-black uppercase text-[10px] tracking-widest"
                     >
-                        Try Again
+                        Re-initialize
                     </button>
                     <button
                         onClick={() => window.location.href = '/dashboard'}
-                        className="btn btn-primary"
+                        className="btn btn-primary px-10 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-blue-600/20"
                     >
-                        Go to Dashboard
+                        Return to Command Center
                     </button>
                 </div>
             </div>

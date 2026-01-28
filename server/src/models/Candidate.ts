@@ -37,6 +37,8 @@ export interface ICandidate extends Document {
     aiAnalysis?: IAIAnalysis;
     redFlags?: string[];
     suggestedQuestions?: ISuggestedQuestions;
+    assessmentScore?: number;
+    assessmentResults?: any;
     stage: CandidateStage;
     job: Types.ObjectId;
     createdAt: Date;
@@ -77,6 +79,14 @@ const candidateSchema = new Schema<ICandidate>(
             type: Number,
             min: 0,
             max: 100,
+        },
+        assessmentScore: {
+            type: Number,
+            min: 0,
+            max: 100,
+        },
+        assessmentResults: {
+            type: Schema.Types.Mixed,
         },
         executiveSummary: {
             type: String,

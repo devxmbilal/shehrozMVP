@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAHROS API Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a2e;
+            color: #fff;
+        }
+        .container {
+            background: #16213e;
+            padding: 30px;
+            border-radius: 10px;
+        }
+        h1 { color: #3b82f6; }
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border: 1px solid #444;
+            background: #0f1419;
+            color: #fff;
+            font-size: 16px;
+        }
+        button {
+            background: #3b82f6;
+            cursor: pointer;
+            border: none;
+        }
+        button:hover { background: #2563eb; }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            background: #0f1419;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .success { border-left: 4px solid #10b981; }
+        .error { border-left: 4px solid #ef4444; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 SAHROS API Test</h1>
+        <p>Test direct login to API</p>
+        
+        <input type="email" id="email" placeholder="Email" value="superadmin@demo.com">
+        <input type="password" id="password" placeholder="Password" value="demo123">
+        <button onclick="testLogin()">Test Login</button>
+        
+        <div id="result"></div>
+    </div>
+
+    <script>
+        async function testLogin() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const resultDiv = document.getElementById('result');
+            
+            resultDiv.innerHTML = '⏳ Testing...';
+            resultDiv.className = 'result';
+            
+            try {
+                const response = await fetch('http://52.76.165.218/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `✅ SUCCESS!\n\nStatus: ${response.status}\n\nResponse:\n${JSON.stringify(data, null, 2)}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ ERROR\n\nStatus: ${response.status}\n\nResponse:\n${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ NETWORK ERROR\n\n${error.message}`;
+            }
+        }
+        
+        // Test on page load
+        window.addEventListener('load', () => {
+            console.log('🎯 Test page loaded');
+            console.log('API URL: http://52.76.165.218/api/auth/login');
+        });
+    </script>
+</body>
+</html>

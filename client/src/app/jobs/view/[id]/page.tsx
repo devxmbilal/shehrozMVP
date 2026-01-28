@@ -67,114 +67,142 @@ export default function PublicJobViewPage() {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+        <div className="min-h-screen animate-fadeIn transition-colors duration-300" style={{ background: 'var(--background)' }}>
             {/* Header */}
-            <header className="bg-slate-800/50 border-b border-slate-700">
-                <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-                    <Link href="/" className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-                            <span className="text-white font-bold text-sm">S</span>
+            <header className="border-b transition-all duration-300" style={{ background: 'var(--surface)', borderColor: 'var(--surface-border)' }}>
+                <div className="max-w-5xl mx-auto px-6 py-5 flex items-center justify-between">
+                    <Link href="/" className="flex items-center gap-3 group">
+                        <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20 group-hover:scale-105 transition-transform">
+                            <span className="text-white font-black text-lg">S</span>
                         </div>
-                        <span className="text-white font-semibold">SAHROS</span>
+                        <span className="text-xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>SAHROS <span className="text-blue-600">_OPS</span></span>
                     </Link>
-                    <Link href="/login" className="btn btn-primary">
-                        Login to Apply
+                    <Link href="/login" className="p-3 px-8 rounded-xl bg-blue-600 text-white shadow-2xl shadow-blue-600/30 font-black uppercase text-[10px] tracking-widest hover:scale-105 transition-transform">
+                        ACCESS TERMINAL
                     </Link>
                 </div>
             </header>
 
             {/* Main Content */}
-            <main className="max-w-4xl mx-auto px-4 py-8">
+            <main className="max-w-5xl mx-auto px-6 py-12">
                 {/* Job Header */}
-                <div className="bg-slate-800/50 rounded-2xl border border-slate-700 p-8 mb-8">
+                <div className="card shadow-2xl p-10 mb-10 border-none relative overflow-hidden bg-slate-500/[0.02]">
+                    <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-600"></div>
                     {job.company && (
-                        <div className="flex items-center gap-2 text-blue-400 mb-4">
+                        <div className="flex items-center gap-2 text-blue-600 mb-6 font-black uppercase text-[10px] tracking-[0.2em]">
                             <Building2 className="w-4 h-4" />
-                            <span>{job.company.name}</span>
+                            <span>{job.company.name} // ORIGIN</span>
                         </div>
                     )}
-                    <h1 className="text-3xl md:text-4xl font-bold text-white mb-4">{job.title}</h1>
-                    <div className="flex flex-wrap gap-3">
-                        <span className="flex items-center gap-2 bg-slate-700/50 px-4 py-2 rounded-lg text-slate-300">
-                            <Briefcase className="w-4 h-4" />
+                    <h1 className="text-5xl md:text-6xl font-black uppercase tracking-tighter leading-tight mb-8" style={{ color: 'var(--text)' }}>{job.title}</h1>
+                    <div className="flex flex-wrap gap-4">
+                        <span className="flex items-center gap-3 bg-slate-500/5 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest opacity-60">
+                            <Briefcase className="w-4 h-4 text-blue-600" />
                             {job.industry}
                         </span>
-                        <span className="flex items-center gap-2 bg-slate-700/50 px-4 py-2 rounded-lg text-slate-300">
-                            <Users className="w-4 h-4" />
+                        <span className="flex items-center gap-3 bg-slate-500/5 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest opacity-60">
+                            <Users className="w-4 h-4 text-indigo-600" />
                             {job.seniority}
                         </span>
                         {job.location && (
-                            <span className="flex items-center gap-2 bg-slate-700/50 px-4 py-2 rounded-lg text-slate-300">
-                                <MapPin className="w-4 h-4" />
+                            <span className="flex items-center gap-3 bg-slate-500/5 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest opacity-60">
+                                <MapPin className="w-4 h-4 text-red-600" />
                                 {job.location}
                             </span>
                         )}
                     </div>
                     {job.salaryRange && (
-                        <p className="mt-4 text-green-400 font-semibold">{job.salaryRange}</p>
+                        <p className="mt-8 text-green-600 font-black text-sm tracking-widest uppercase bg-green-600/5 inline-block px-4 py-2 rounded-lg">{job.salaryRange} [ESTIMATE]</p>
                     )}
                 </div>
 
-                {/* Job Description */}
-                <div className="bg-slate-800/50 rounded-2xl border border-slate-700 p-8 mb-8">
-                    <h2 className="text-xl font-semibold text-white mb-4">Job Description</h2>
-                    <div className="prose prose-invert max-w-none">
-                        <pre className="whitespace-pre-wrap text-slate-300 text-sm font-sans leading-relaxed bg-transparent p-0">
-                            {job.description}
-                        </pre>
-                    </div>
-                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                    <div className="lg:col-span-2 space-y-10">
+                        {/* Job Description */}
+                        <div className="card shadow-2xl p-10 bg-slate-500/[0.02] border-none">
+                            <h2 className="text-[10px] font-black uppercase mb-10 tracking-[0.3em] opacity-30 flex items-center gap-4">
+                                MISSION PARAMETERS
+                                <div className="h-px flex-1 bg-slate-500/5"></div>
+                            </h2>
+                            <div className="prose prose-blue max-w-none">
+                                <pre className="whitespace-pre-wrap text-base font-medium leading-relaxed font-sans italic opacity-80" style={{ color: 'var(--text)' }}>
+                                    {job.description}
+                                </pre>
+                            </div>
+                        </div>
 
-                {/* Requirements */}
-                {job.requirements && (job.requirements.skills?.length || job.requirements.experience?.length) ? (
-                    <div className="bg-slate-800/50 rounded-2xl border border-slate-700 p-8 mb-8">
-                        {job.requirements.skills && job.requirements.skills.length > 0 && (
-                            <div className="mb-6">
-                                <h3 className="text-lg font-semibold text-white mb-3">Required Skills</h3>
-                                <div className="flex flex-wrap gap-2">
-                                    {job.requirements.skills.map((skill, i) => (
-                                        <span key={i} className="bg-blue-500/20 text-blue-300 px-3 py-1 rounded-full text-sm">
-                                            {skill}
-                                        </span>
-                                    ))}
+                        {/* Requirements */}
+                        {job.requirements && (job.requirements.skills?.length || job.requirements.experience?.length) ? (
+                            <div className="card shadow-2xl p-10 bg-slate-500/[0.02] border-none">
+                                <h2 className="text-[10px] font-black uppercase mb-10 tracking-[0.3em] opacity-30 flex items-center gap-4">
+                                    ASSET REQUIREMENTS
+                                    <div className="h-px flex-1 bg-slate-500/5"></div>
+                                </h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+                                    {job.requirements.skills && job.requirements.skills.length > 0 && (
+                                        <div>
+                                            <h3 className="text-[9px] font-black text-blue-600 uppercase tracking-widest mb-6">ESSENTIAL CAPABILITIES</h3>
+                                            <div className="flex flex-wrap gap-2">
+                                                {job.requirements.skills.map((skill, i) => (
+                                                    <span key={i} className="bg-blue-600/5 text-blue-600 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest border border-blue-600/10">
+                                                        {skill}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {job.requirements.experience && job.requirements.experience.length > 0 && (
+                                        <div>
+                                            <h3 className="text-[9px] font-black text-indigo-600 uppercase tracking-widest mb-6">QUALIFICATION VECTORS</h3>
+                                            <ul className="space-y-4">
+                                                {job.requirements.experience.map((exp, i) => (
+                                                    <li key={i} className="flex items-start gap-3 text-xs font-bold italic opacity-70" style={{ color: 'var(--text)' }}>
+                                                        <ArrowRight className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
+                                                        {exp}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
-                        )}
-                        {job.requirements.experience && job.requirements.experience.length > 0 && (
-                            <div>
-                                <h3 className="text-lg font-semibold text-white mb-3">Experience Required</h3>
-                                <ul className="space-y-2">
-                                    {job.requirements.experience.map((exp, i) => (
-                                        <li key={i} className="flex items-start gap-2 text-slate-300">
-                                            <ArrowRight className="w-4 h-4 mt-1 text-blue-400 flex-shrink-0" />
-                                            {exp}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                        )}
+                        ) : null}
                     </div>
-                ) : null}
 
-                {/* CTA */}
-                <div className="text-center bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-2xl border border-blue-500/30 p-8">
-                    <h2 className="text-2xl font-bold text-white mb-2">Interested in this position?</h2>
-                    <p className="text-slate-400 mb-6">Login to apply and track your application</p>
-                    <div className="flex justify-center gap-4">
-                        <Link href="/register" className="btn btn-primary">
-                            Create Account
-                        </Link>
-                        <Link href="/login" className="btn btn-ghost">
-                            Login
-                        </Link>
+                    <div className="space-y-10">
+                        {/* CTA */}
+                        <div className="card shadow-2xl p-10 bg-blue-600/[0.03] border-none relative overflow-hidden group">
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/5 rounded-bl-full -mr-10 -mt-10 group-hover:scale-110 transition-transform"></div>
+                            <h2 className="text-2xl font-black uppercase tracking-tight mb-4" style={{ color: 'var(--text)' }}>Ready for deployment?</h2>
+                            <p className="opacity-40 text-xs font-bold uppercase tracking-widest mb-10 italic leading-relaxed">Initialize your application sequence via the SAHROS terminal interface.</p>
+                            <div className="space-y-4">
+                                <Link href="/register" className="p-4 rounded-2xl bg-blue-600 text-white shadow-2xl shadow-blue-600/30 font-black uppercase text-[10px] tracking-[0.3em] hover:scale-[1.02] transition-transform w-full inline-block text-center">
+                                    INITIALIZE IDENTITY
+                                </Link>
+                                <Link href="/login" className="p-4 rounded-2xl bg-slate-500/5 border border-slate-500/10 font-black uppercase text-[10px] tracking-[0.3em] hover:bg-slate-500/10 transition-all w-full inline-block text-center" style={{ color: 'var(--text)' }}>
+                                    LOGIN
+                                </Link>
+                            </div>
+                        </div>
+
+                        {/* Company Stats maybe? */}
+                        <div className="card shadow-2xl p-8 bg-slate-500/[0.02] border-none">
+                            <div className="flex items-center gap-3 mb-6">
+                                <div className="w-8 h-8 rounded-lg bg-blue-600/10 flex items-center justify-center text-blue-600">
+                                    <Building2 className="w-4 h-4" />
+                                </div>
+                                <span className="text-[10px] font-black uppercase tracking-widest opacity-30">Security Clearance</span>
+                            </div>
+                            <p className="text-[10px] font-black uppercase tracking-widest opacity-40 leading-relaxed italic">Verified role by SAHROS recruitment protocols. All communications encrypted and tracked.</p>
+                        </div>
                     </div>
                 </div>
             </main>
 
             {/* Footer */}
-            <footer className="border-t border-slate-800 py-8 mt-16">
-                <div className="max-w-4xl mx-auto px-4 text-center text-slate-500">
-                    <p>Powered by SAHROS - Smart AI HR Operating System</p>
+            <footer className="border-t py-12 mt-20 transition-all duration-300" style={{ borderColor: 'var(--surface-border)', background: 'var(--surface)' }}>
+                <div className="max-w-5xl mx-auto px-6 text-center">
+                    <p className="text-[10px] font-black uppercase tracking-[0.4em] opacity-20">POWERED BY SAHROS // SMART AI HR OPERATING SYSTEM</p>
                 </div>
             </footer>
         </div>

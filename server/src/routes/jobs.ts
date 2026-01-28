@@ -4,6 +4,7 @@ import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } fro
 import { Job } from '../models';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 import { generateJobDescription } from '../services/gemini/jdGenerator';
+import { logActivity } from '../utils/logger';
 
 const router = Router();
 
@@ -172,6 +173,17 @@ router.post(
             });
 
             await job.save();
+
+            // Log activity
+            await logActivity(
+                req.user!._id,
+                req.user!.company,
+                'CREATE_JOB',
+                'Job',
+                job._id as string,
+                `Created new job: ${req.body.title}`
+            );
+
             res.status(201).json({ job });
         } catch (error) {
             console.error('Create job error:', error);
@@ -222,6 +234,16 @@ router.post(
             });
 
             await job.save();
+
+            // Log activity
+            await logActivity(
+                req.user!._id,
+                req.user!.company,
+                'CREATE_JOB',
+                'Job',
+                job._id as string,
+                `AI Generated job: ${role}`
+            );
 
             res.status(201).json({
                 job,

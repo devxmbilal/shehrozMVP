@@ -40,6 +40,11 @@ app.get('/health', (req: Request, res: Response) => {
     res.status(200).json({ status: 'ok', message: 'SAHROS API is running' });
 });
 
+// Root route
+app.get('/', (req: Request, res: Response) => {
+    res.status(200).json({ message: 'Welcome to SAHROS API. Use /health for status.' });
+});
+
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/jobs', jobRoutes);

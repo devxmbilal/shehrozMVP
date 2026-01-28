@@ -7,11 +7,14 @@
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "jest"
+    "test": "jest",
+    "seed:admin": "ts-node scripts/create-admin.ts",
+    "seed:demo": "ts-node scripts/seed-demo.ts"
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
     "@types/nodemailer": "^7.0.5",
+    "axios": "^1.13.3",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "docx": "^9.5.1",
@@ -20,7 +23,7 @@
     "express-validator": "^7.1.0",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
-    "mammoth": "^1.8.0",
+    "mammoth": "^1.11.0",
     "mongoose": "^8.5.0",
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",

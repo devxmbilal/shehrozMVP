@@ -32,44 +32,48 @@ export default function LoginPage() {
   return (
     <>
       <PublicHeader />
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 pt-24">
+      <div className="min-h-screen flex items-center justify-center p-4 pt-24 transition-colors duration-500"
+        style={{ background: 'var(--background)' }}>
         <div className="w-full max-w-md animate-fadeIn">
           {/* Logo */}
-          <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold gradient-text mb-2">SAHROS</h1>
-            <p className="text-slate-400">AI-Powered Recruitment Platform</p>
+          <div className="text-center mb-10">
+            <h1 className="text-5xl font-black gradient-text mb-3 tracking-tighter">SAHROS</h1>
+            <p className="opacity-50 font-bold uppercase text-[10px] tracking-[0.3em]">AI-Powered Vetting Intelligence</p>
           </div>
 
           {/* Login Card */}
-          <div className="card">
-            <h2 className="text-2xl font-semibold mb-6">Welcome Back</h2>
+          <div className="card shadow-2xl border-none p-10 relative overflow-hidden group">
+            <div className="absolute top-0 left-0 w-1 h-full bg-blue-600 shadow-[0_0_20px_rgba(59,130,246,0.5)]"></div>
+
+            <h2 className="text-3xl font-black mb-2 uppercase tracking-tight" style={{ color: 'var(--text)' }}>Welcome</h2>
+            <p className="opacity-40 text-xs font-bold mb-8 uppercase tracking-widest">Sign in to your recruiter workspace</p>
 
             {error && (
-              <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg mb-4">
+              <div className="bg-red-500/10 border border-red-500/20 text-red-500 px-4 py-4 rounded-xl mb-6 text-xs font-bold uppercase tracking-widest animate-shake">
                 {error}
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="input-label">Email</label>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="space-y-2">
+                <label className="input-label ml-1">Work Email</label>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="input"
+                  className="input py-4 font-bold border-none"
                   placeholder="you@company.com"
                   required
                 />
               </div>
 
-              <div>
-                <label className="input-label">Password</label>
+              <div className="space-y-2">
+                <label className="input-label ml-1">Password</label>
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="input"
+                  className="input py-4 font-bold border-none"
                   placeholder="••••••••"
                   required
                 />
@@ -78,20 +82,23 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="btn btn-primary w-full justify-center py-3 text-lg"
+                className="btn btn-primary w-full justify-center py-4 text-xs font-black uppercase tracking-[0.2em] shadow-xl shadow-blue-600/20 group-hover:scale-[1.01] transition-transform"
               >
                 {loading ? (
-                  <span className="animate-spin">⟳</span>
+                  <span className="flex items-center gap-2">
+                    <span className="animate-spin text-lg">⟳</span>
+                    Authenticating
+                  </span>
                 ) : (
-                  'Sign In'
+                  'Confirm Identity'
                 )}
               </button>
             </form>
 
-            <p className="text-center text-slate-400 mt-6">
-              Don't have an account?{' '}
-              <Link href="/register" className="text-blue-400 hover:text-blue-300">
-                Register
+            <p className="text-center mt-10 text-[10px] font-black uppercase tracking-widest opacity-40">
+              New to Sahros?{' '}
+              <Link href="/register" className="text-blue-500 hover:text-blue-600 border-b-2 border-blue-500/20">
+                Create Organization
               </Link>
             </p>
           </div>

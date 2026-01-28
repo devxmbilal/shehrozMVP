@@ -104,6 +104,10 @@ export const companyApi = {
     get: () => api.get('/company'),
     updateBranding: (data: { name?: string; logo?: string; primaryColor?: string; secondaryColor?: string }) =>
         api.put('/company/branding', data),
+    updateLogo: (formData: FormData) =>
+        api.post('/company/logo', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        }),
 };
 
 // Users API
@@ -133,6 +137,10 @@ export const emailApi = {
 // Public API (no auth required)
 export const publicApi = {
     getJob: (id: string) => api.get(`/public/jobs/${id}`),
+    apply: (id: string, data: FormData) => api.post(`/public/jobs/${id}/apply`, data),
+    getAssessment: () => api.get('/public/assessment/questions'),
+    submitAssessment: (candidateId: string, data: any) =>
+        api.post(`/public/assessment/${candidateId}/submit`, data),
 };
 
 export const assessmentApi = {
