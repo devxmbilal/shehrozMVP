@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { User, IUser } from '../models';
+import { User, IUser, Company } from '../models';
 import { UserRole } from '../models/User';
 
 export interface AuthRequest extends Request {
@@ -8,7 +8,8 @@ export interface AuthRequest extends Request {
 }
 
 // Role hierarchy (higher index = more permissions)
-const ROLE_HIERARCHY: UserRole[] = ['USER', 'HR', 'ADMIN', 'SUPER_ADMIN'];
+// CANDIDATE is separate track, not in main hierarchy
+const ROLE_HIERARCHY: UserRole[] = ['CANDIDATE', 'HR', 'ADMIN', 'SUPER_ADMIN'];
 
 export const getRoleLevel = (role: UserRole): number => {
     return ROLE_HIERARCHY.indexOf(role);
@@ -52,6 +53,23 @@ export const authMiddleware = async (
             res.status(401).json({ error: 'Account is deactivated' });
             return;
         }
+
+        // Check if company subscription is valid (for non-SUPER_ADMIN and non-CANDIDATE)
+        if (user.role !== 'SUPER_ADMIN' && user.role !== 'CANDIDATE' && user.company) {
+            const company = await Company.findById(user.company);
+            if (company && !company.isActive) {
+                res.status(403).json({ error: 'Company subscription is inactive. Please contact support.' });
+                return;
+            }
+            if (company && new Date() > company.subscriptionEndDate) {
+                res.status(403).json({ error: 'Company subscription has expired. Please renew your plan.' });
+                return;
+            }
+        }
+
+        // Update last login
+        user.lastLoginAt = new Date();
+        await user.save();
 
         req.user = user;
         next();
@@ -102,4 +120,28 @@ export const requireMinRole = (minRole: UserRole) => {
 export const superAdminOnly = requireRole('SUPER_ADMIN');
 export const adminAndAbove = requireMinRole('ADMIN');
 export const hrAndAbove = requireMinRole('HR');
+export const candidateOnly = requireRole('CANDIDATE');
 
+// Company scope middleware - ensures user can only access their company's data
+export const companyScope = (req: AuthRequest, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+        res.status(401).json({ error: 'Authentication required' });
+        return;
+    }
+
+    // SUPER_ADMIN can access all
+    if (req.user.role === 'SUPER_ADMIN') {
+        next();
+        return;
+    }
+
+    // For others, add company filter to query
+    if (!req.user.company) {
+        res.status(403).json({ error: 'No company associated with this account' });
+        return;
+    }
+
+    // Attach company ID for use in route handlers
+    (req as any).companyId = req.user.company;
+    next();
+};

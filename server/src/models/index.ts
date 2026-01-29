@@ -7,7 +7,8 @@ export { default as Integration } from './Integration';
 export { default as ActivityLog } from './ActivityLog';
 
 // Export types
-export type { ICompany } from './Company';
+export type { ICompany, SubscriptionPlan, SubscriptionType } from './Company';
+export { PLAN_LIMITS } from './Company';
 export type { IUser, UserRole } from './User';
 export type { IJob, JobStatus, IRequirements } from './Job';
 export type { ICandidate, CandidateStage, CandidateSource, IAIAnalysis, ISuggestedQuestions } from './Candidate';

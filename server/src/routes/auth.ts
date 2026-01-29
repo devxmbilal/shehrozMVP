@@ -36,6 +36,7 @@ router.post(
             // Create company
             const company = new Company({
                 name: companyName,
+                email: email, // Use admin's email as company email
             });
             await company.save();
 

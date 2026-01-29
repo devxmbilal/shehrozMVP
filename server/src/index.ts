@@ -21,6 +21,8 @@ import activityLogRoutes from './routes/activityLogs';
 import emailRoutes from './routes/email';
 import publicRoutes from './routes/public';
 import assessmentRoutes from './routes/assessment';
+import superAdminRoutes from './routes/superAdmin';
+import candidatePortalRoutes from './routes/candidate';
 
 const app: Application = express();
 const PORT = process.env.PORT || 5000;
@@ -58,6 +60,8 @@ app.use('/api/activity-logs', activityLogRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/assessment', assessmentRoutes);
+app.use('/api/super-admin', superAdminRoutes);
+app.use('/api/candidate', candidatePortalRoutes);
 
 // 404 Handler
 app.use((req: Request, res: Response) => {
