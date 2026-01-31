@@ -82,26 +82,58 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
             return;
         }
 
-        // Check if assessment already exists
-        let assessment = await Assessment.findOne({
-            candidate: req.params.candidateId,
-            job: candidate.job
-        });
-
-        if (assessment) {
-            res.json({ assessment, message: 'Assessment already exists' });
-            return;
-        }
-
         const job = await Job.findById(candidate.job);
         if (!job) {
             res.status(404).json({ error: 'Job not found' });
             return;
         }
 
+        // Check if assessment already exists
+        let assessment = await Assessment.findOne({
+            candidate: req.params.candidateId,
+            job: candidate.job
+        });
+
         // Get config
         const config = await AssessmentConfig.findOne({ job: candidate.job });
         const questionCount = config?.round1QuestionCount || 10;
+        const jobTitle = job.title;
+        const jobDesc = job.description || '';
+
+        // Handle existing assessment (Retry logic)
+        if (assessment) {
+            if (assessment.round1.passed || assessment.overrideRound1) {
+                res.json({ assessment, message: 'Assessment already passed' });
+                return;
+            }
+
+            if (assessment.round1.attempts >= 2) {
+                res.status(403).json({ error: 'Maximum attempts (2) reached for this assessment.' });
+                return;
+            }
+
+            // Retry: Generate NEW questions
+            console.log(`🔄 Retrying: Generating ${questionCount} Fresh Easy MCQs for ${jobTitle}...`);
+            const newQuestions = await generateMCQs(jobTitle, jobDesc, 'easy', questionCount);
+
+            assessment.round1.questions = newQuestions;
+            assessment.round1.answers = new Map();
+            assessment.round1.score = 0;
+            assessment.round1.percentage = 0;
+            assessment.round1.passed = false;
+            assessment.round1.startedAt = new Date();
+            assessment.round1.expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 Minutes
+            assessment.round1.attempts += 1;
+            assessment.status = 'ROUND1_IN_PROGRESS';
+
+            await assessment.save();
+
+            res.json({
+                assessment,
+                message: `Assessment started (Attempt ${assessment.round1.attempts}/2)`
+            });
+            return;
+        }
 
         // Generate Round 1 questions
         console.log(`🔄 Generating ${questionCount} Easy MCQs for ${job.title}...`);
@@ -124,11 +156,13 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
                 totalQuestions: round1Questions.length,
                 percentage: 0,
                 passed: false,
+                attempts: 1, // First attempt
+                startedAt: new Date(),
+                expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 Minutes
             },
             status: 'ROUND1_IN_PROGRESS',
         });
 
-        assessment.round1.startedAt = new Date();
         await assessment.save();
 
         // Update candidate stage
@@ -357,6 +391,7 @@ router.post('/:id/round2/start', param('id').isMongoId(), async (req: AuthReques
             percentage: 0,
             passed: false,
             startedAt: new Date(),
+            attempts: 1, // First attempt at Round 2
         };
 
         assessment.status = 'ROUND2_IN_PROGRESS';

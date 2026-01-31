@@ -130,6 +130,62 @@ export default function TakeAssessmentPage() {
         }
     };
 
+    // Timer and Anti-Copy Logic
+    const [remainingTime, setRemainingTime] = useState<number | null>(null);
+
+    useEffect(() => {
+        if (!assessment || !currentRound || result) return;
+
+        const roundData = currentRound === 1 ? assessment.round1 : assessment.round2;
+        if (!roundData.startedAt) return;
+
+        // Calculate expiresAt if available, else standard 15 mins
+        const startTime = new Date(roundData.startedAt).getTime();
+        const expiryTime = roundData.expiresAt
+            ? new Date(roundData.expiresAt).getTime()
+            : startTime + 15 * 60 * 1000;
+
+        const interval = setInterval(() => {
+            const now = Date.now();
+            const diff = Math.max(0, Math.floor((expiryTime - now) / 1000));
+            setRemainingTime(diff);
+
+            if (diff === 0 && !submitting) {
+                clearInterval(interval);
+                handleAutoSubmit(); // Define separate function to avoid dependency loop
+            }
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [assessment, currentRound, result, submitting]);
+
+    const handleAutoSubmit = async () => {
+        if (!assessment || submitting) return;
+        // submitAnswers(); // Can't call directly due to dependency, so duplicating or extracting logic
+        // For simplicity, calling the submit endpoint directly here since state is available via closure
+        // But better to trigger the existing function if possible or alert user.
+        // Actually, let's just trigger submitAnswers.
+        // To avoid dependency cycle in useEffect, we can use a ref or just call it.
+        // Ideally extract submission logic.
+        submitAnswers();
+    };
+
+    // Format time mm:ss
+    const formatTime = (seconds: number) => {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${m}:${s.toString().padStart(2, '0')}`;
+    };
+
+    // Prevent Copy/Paste
+    const protectContent = {
+        onCopy: (e: any) => e.preventDefault(),
+        onCut: (e: any) => e.preventDefault(),
+        onPaste: (e: any) => e.preventDefault(),
+        onContextMenu: (e: any) => e.preventDefault(),
+        className: "max-w-4xl mx-auto animate-fadeIn select-none",
+    };
+
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[60vh]">
@@ -216,10 +272,10 @@ export default function TakeAssessmentPage() {
                     <div className="space-y-4">
                         {/* Round 1 */}
                         <div className={`p-6 rounded-xl border-2 ${assessment.round1.passed || assessment.overrideRound1
-                                ? 'border-green-500/30 bg-green-500/5'
-                                : assessment.round1.completedAt
-                                    ? 'border-red-500/30 bg-red-500/5'
-                                    : 'border-blue-500/30 bg-blue-500/5'
+                            ? 'border-green-500/30 bg-green-500/5'
+                            : assessment.round1.completedAt
+                                ? 'border-red-500/30 bg-red-500/5'
+                                : 'border-blue-500/30 bg-blue-500/5'
                             }`}>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-4">
@@ -235,6 +291,16 @@ export default function TakeAssessmentPage() {
                                         <p className="text-sm opacity-40">
                                             {assessment.round1.totalQuestions || 10} questions • Pass: {config.round1PassPercentage}%
                                         </p>
+                                        <div className="flex items-center gap-2 mt-2">
+                                            {assessment.round1.attempts > 0 && (
+                                                <span className="text-[10px] bg-slate-500/10 px-2 py-0.5 rounded font-black uppercase opacity-60">
+                                                    Attempt: {assessment.round1.attempts || 1}/2
+                                                </span>
+                                            )}
+                                            {assessment.round1.completedAt && !assessment.round1.passed && assessment.round1.attempts < 2 && (
+                                                <span className="text-[10px] text-blue-500 font-bold uppercase">retry available</span>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
                                 {assessment.round1.completedAt ? (
@@ -244,6 +310,14 @@ export default function TakeAssessmentPage() {
                                         </p>
                                         {assessment.overrideRound1 && (
                                             <span className="text-[9px] bg-yellow-500/20 text-yellow-500 px-2 py-0.5 rounded font-black">OVERRIDE</span>
+                                        )}
+                                        {!assessment.round1.passed && assessment.round1.attempts < 2 && (
+                                            <button
+                                                onClick={() => setCurrentRound(1)} // This will trigger fetch/start logic again if wired
+                                                className="btn btn-primary text-xs mt-2 py-1 px-3"
+                                            >
+                                                Retry Test
+                                            </button>
                                         )}
                                     </div>
                                 ) : (
@@ -259,12 +333,12 @@ export default function TakeAssessmentPage() {
 
                         {/* Round 2 */}
                         <div className={`p-6 rounded-xl border-2 ${assessment.round2.passed || assessment.overrideRound2
-                                ? 'border-green-500/30 bg-green-500/5'
-                                : assessment.round2.completedAt
-                                    ? 'border-red-500/30 bg-red-500/5'
-                                    : (assessment.round1.passed || assessment.overrideRound1)
-                                        ? 'border-indigo-500/30 bg-indigo-500/5'
-                                        : 'border-slate-500/20 bg-slate-500/5 opacity-50'
+                            ? 'border-green-500/30 bg-green-500/5'
+                            : assessment.round2.completedAt
+                                ? 'border-red-500/30 bg-red-500/5'
+                                : (assessment.round1.passed || assessment.overrideRound1)
+                                    ? 'border-indigo-500/30 bg-indigo-500/5'
+                                    : 'border-slate-500/20 bg-slate-500/5 opacity-50'
                             }`}>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-4">
@@ -304,12 +378,12 @@ export default function TakeAssessmentPage() {
 
                         {/* Round 3 */}
                         <div className={`p-6 rounded-xl border-2 ${assessment.round3.passed
-                                ? 'border-green-500/30 bg-green-500/5'
-                                : assessment.round3.completedAt
-                                    ? 'border-red-500/30 bg-red-500/5'
-                                    : (assessment.round2.passed || assessment.overrideRound2)
-                                        ? 'border-purple-500/30 bg-purple-500/5'
-                                        : 'border-slate-500/20 bg-slate-500/5 opacity-50'
+                            ? 'border-green-500/30 bg-green-500/5'
+                            : assessment.round3.completedAt
+                                ? 'border-red-500/30 bg-red-500/5'
+                                : (assessment.round2.passed || assessment.overrideRound2)
+                                    ? 'border-purple-500/30 bg-purple-500/5'
+                                    : 'border-slate-500/20 bg-slate-500/5 opacity-50'
                             }`}>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-4">
@@ -349,19 +423,28 @@ export default function TakeAssessmentPage() {
     // Show test interface
     const questions = currentRound === 1 ? assessment.round1.questions : assessment.round2.questions;
     const currentQ = questions[currentQuestion];
+    const roundAttempts = currentRound === 1 ? assessment.round1.attempts : 1; // Round 2 usually 1 or track separates
 
     return (
-        <div className="max-w-4xl mx-auto animate-fadeIn">
+        <div {...protectContent}>
             {/* Header */}
             <div className="flex items-center justify-between mb-8">
                 <div>
-                    <h1 className="text-2xl font-black" style={{ color: 'var(--text)' }}>
-                        Round {currentRound}: {currentRound === 1 ? 'Easy' : 'Hard'} MCQs
-                    </h1>
+                    <div className="flex items-center gap-3">
+                        <h1 className="text-2xl font-black" style={{ color: 'var(--text)' }}>
+                            Round {currentRound}: {currentRound === 1 ? 'Easy' : 'Hard'} MCQs
+                        </h1>
+                        <span className="text-xs font-black bg-blue-500/10 text-blue-600 px-2 py-0.5 rounded uppercase">
+                            Attempt {roundAttempts || 1}/2
+                        </span>
+                    </div>
                     <p className="opacity-40 text-sm">{assessment.job?.title}</p>
                 </div>
                 <div className="text-right">
-                    <span className="text-3xl font-black text-blue-600">
+                    <div className={`text-2xl font-black mb-1 ${remainingTime && remainingTime < 60 ? 'text-red-500 animate-pulse' : 'text-slate-400'}`}>
+                        {remainingTime !== null ? formatTime(remainingTime) : '--:--'}
+                    </div>
+                    <span className="text-sm font-bold opacity-40">
                         {currentQuestion + 1}/{questions.length}
                     </span>
                 </div>
@@ -393,13 +476,13 @@ export default function TakeAssessmentPage() {
                             key={index}
                             onClick={() => selectAnswer(index)}
                             className={`w-full p-5 rounded-xl text-left flex items-center gap-4 transition-all border-2 ${answers[currentQuestion.toString()] === index
-                                    ? 'border-blue-600 bg-blue-600/10'
-                                    : 'border-slate-500/10 hover:border-slate-500/30'
+                                ? 'border-blue-600 bg-blue-600/10'
+                                : 'border-slate-500/10 hover:border-slate-500/30'
                                 }`}
                         >
                             <span className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-sm ${answers[currentQuestion.toString()] === index
-                                    ? 'bg-blue-600 text-white'
-                                    : 'bg-slate-500/10'
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-slate-500/10'
                                 }`}>
                                 {String.fromCharCode(65 + index)}
                             </span>
@@ -426,10 +509,10 @@ export default function TakeAssessmentPage() {
                             key={i}
                             onClick={() => setCurrentQuestion(i)}
                             className={`w-8 h-8 rounded-full text-xs font-bold transition-all ${i === currentQuestion
-                                    ? 'bg-blue-600 text-white'
-                                    : answers[i.toString()] !== undefined
-                                        ? 'bg-green-500/20 text-green-600'
-                                        : 'bg-slate-500/10'
+                                ? 'bg-blue-600 text-white'
+                                : answers[i.toString()] !== undefined
+                                    ? 'bg-green-500/20 text-green-600'
+                                    : 'bg-slate-500/10'
                                 }`}
                         >
                             {i + 1}
@@ -439,7 +522,7 @@ export default function TakeAssessmentPage() {
 
                 {currentQuestion === questions.length - 1 ? (
                     <button
-                        onClick={submitAnswers}
+                        onClick={() => submitAnswers()}
                         disabled={submitting || Object.keys(answers).length < questions.length}
                         className="btn btn-primary disabled:opacity-50"
                     >

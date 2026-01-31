@@ -85,10 +85,16 @@ router.post(
                 ].slice(0, 10)
                 : [];
 
-            // If no suggested questions, generate new ones
-            if (questions.length === 0) {
+            // If insufficient suggested questions, generate new ones
+            if (questions.length < 5) {
+                console.log('Insufficient suggested questions, generating fresh ones...');
                 const generated = await generateInterviewQuestions(job.description, candidate.cvText);
-                questions = generated.map(q => ({ question: q }));
+
+                // Merge keeping existing ones if any, but prioritized generated ones to ensure fresh 10
+                const existingQs = new Set(questions.map(q => q.question));
+                const newQs = generated.filter(q => !existingQs.has(q)).map(q => ({ question: q }));
+
+                questions = [...questions, ...newQs].slice(0, 10);
             }
 
             const interview = new Interview({
