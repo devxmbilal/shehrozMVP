@@ -21,8 +21,8 @@ export async function generateMCQs(
     const config = await getAIConfig();
 
     if (!config.apiKey) {
-        console.log('⚠️ No AI API key configured, using mock questions');
-        return generateMockMCQs(jobTitle, difficulty, count);
+        console.error('⚠️ No AI API key configured!');
+        throw new Error('AI API key is missing. Cannot generate questions.');
     }
 
     try {
@@ -82,54 +82,8 @@ IMPORTANT: Return ONLY the JSON array, no markdown, no explanation.`;
 
     } catch (error) {
         console.error('❌ AI MCQ generation failed:', error);
-        return generateMockMCQs(jobTitle, difficulty, count);
+        throw new Error('Failed to generate assessment questions via AI.');
     }
-}
-
-// Mock MCQs for testing when AI is not available
-function generateMockMCQs(jobTitle: string, difficulty: 'easy' | 'hard', count: number): IMCQ[] {
-    const mockQuestions: IMCQ[] = [];
-
-    const easyTemplates = [
-        { q: `What is the primary responsibility of a ${jobTitle}?`, options: ['Managing projects', 'Writing code', 'Customer support', 'All of the above'], correct: 3 },
-        { q: 'What does API stand for?', options: ['Application Programming Interface', 'Advanced Program Integration', 'Application Process Integration', 'Advanced Programming Interface'], correct: 0 },
-        { q: 'Which is a version control system?', options: ['Git', 'Node.js', 'MongoDB', 'React'], correct: 0 },
-        { q: 'What is the purpose of testing?', options: ['To find bugs', 'To write documentation', 'To deploy code', 'To design UI'], correct: 0 },
-        { q: 'What is agile methodology?', options: ['A programming language', 'An iterative development approach', 'A testing framework', 'A database system'], correct: 1 },
-        { q: 'Which is NOT a programming paradigm?', options: ['Object-Oriented', 'Functional', 'Procedural', 'Triangular'], correct: 3 },
-        { q: 'What is a database?', options: ['A place to store data', 'A programming language', 'A design tool', 'A testing framework'], correct: 0 },
-        { q: 'What does HTML stand for?', options: ['HyperText Markup Language', 'High Tech Modern Language', 'Home Tool Markup Language', 'HyperText Machine Language'], correct: 0 },
-        { q: 'What is the purpose of CSS?', options: ['Adding behavior', 'Styling web pages', 'Server-side logic', 'Database management'], correct: 1 },
-        { q: 'What is a function in programming?', options: ['A reusable block of code', 'A type of variable', 'A database table', 'A CSS property'], correct: 0 },
-    ];
-
-    const hardTemplates = [
-        { q: `In a complex ${jobTitle} scenario, how would you handle competing priorities?`, options: ['Ignore some tasks', 'Prioritize based on business impact', 'Work overtime always', 'Delegate everything'], correct: 1 },
-        { q: 'What is the time complexity of binary search?', options: ['O(n)', 'O(log n)', 'O(n²)', 'O(1)'], correct: 1 },
-        { q: 'Which design pattern is used for creating objects?', options: ['Singleton', 'Observer', 'Factory', 'Strategy'], correct: 2 },
-        { q: 'What is the CAP theorem in distributed systems?', options: ['Cache, API, Performance', 'Consistency, Availability, Partition tolerance', 'Code, Architecture, Process', 'Control, Access, Privacy'], correct: 1 },
-        { q: 'Which protocol is stateless?', options: ['FTP', 'HTTP', 'SMTP', 'TCP'], correct: 1 },
-        { q: 'What is microservices architecture?', options: ['Monolithic application', 'Small independent services', 'Client-server model', 'Peer-to-peer network'], correct: 1 },
-        { q: 'What is the purpose of load balancing?', options: ['Reduce memory usage', 'Distribute traffic across servers', 'Encrypt data', 'Compress files'], correct: 1 },
-        { q: 'What is race condition?', options: ['Fast code execution', 'Concurrent access issue', 'Network latency', 'Memory leak'], correct: 1 },
-        { q: 'What is continuous integration?', options: ['Manual deployment', 'Automatic code integration and testing', 'Code review process', 'Version control'], correct: 1 },
-        { q: 'What is OAuth used for?', options: ['Data encryption', 'Authorization', 'Data compression', 'Load balancing'], correct: 1 },
-    ];
-
-    const templates = difficulty === 'easy' ? easyTemplates : hardTemplates;
-
-    for (let i = 0; i < Math.min(count, templates.length); i++) {
-        const template = templates[i];
-        mockQuestions.push({
-            question: template.q,
-            options: template.options,
-            correctAnswer: template.correct,
-            difficulty: difficulty,
-        });
-    }
-
-    // Shuffle for randomness
-    return mockQuestions.sort(() => Math.random() - 0.5);
 }
 
 // Calculate score from answers

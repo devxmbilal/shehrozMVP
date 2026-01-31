@@ -18,6 +18,8 @@ import {
     Shield,
     Activity,
     Brain,
+    CheckCircle,
+    ClipboardCheck,
     Mail
 } from 'lucide-react';
 
@@ -33,11 +35,11 @@ const allSidebarItems: SidebarItem[] = [
     { name: 'Jobs', href: '/jobs', icon: Briefcase },
     { name: 'Candidates', href: '/candidates', icon: Users },
     { name: 'Interviews', href: '/interviews', icon: MessageSquare },
+    { name: 'Assessments', href: '/assessments', icon: ClipboardCheck, minRole: 'HR' },
     { name: 'Email Agent', href: '/email-agent', icon: Mail, minRole: 'ADMIN' },
     { name: 'Reports', href: '/reports', icon: BarChart2, minRole: 'HR' },
     { name: 'Activity Logs', href: '/activity-logs', icon: Activity, minRole: 'ADMIN' },
     { name: 'User Management', href: '/users', icon: UserCog, minRole: 'ADMIN' },
-    { name: 'Skill Assessment', href: '/assessment', icon: Brain }, // Visible to all
     { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
