@@ -358,11 +358,14 @@ router.put('/companies/:id', param('id').isMongoId(), async (req: AuthRequest, r
     }
 });
 
-// Create company
+// Create company with admin user
 router.post('/companies',
     [
-        body('name').trim().notEmpty(),
-        body('email').isEmail().normalizeEmail(),
+        body('companyName').trim().notEmpty().withMessage('Company name is required'),
+        body('companyEmail').isEmail().normalizeEmail().withMessage('Valid company email is required'),
+        body('adminName').trim().notEmpty().withMessage('Admin name is required'),
+        body('adminEmail').isEmail().normalizeEmail().withMessage('Valid admin email is required'),
+        body('adminPassword').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
     ],
     async (req: AuthRequest, res: Response): Promise<void> => {
         try {
@@ -372,17 +375,56 @@ router.post('/companies',
                 return;
             }
 
-            const { name, email, subscriptionPlan } = req.body;
+            const { companyName, companyEmail, companyPhone, adminName, adminEmail, adminPassword, subscriptionPlan } = req.body;
 
+            // Check if company email already exists
+            const existingCompany = await Company.findOne({ email: companyEmail });
+            if (existingCompany) {
+                res.status(400).json({ error: 'Company with this email already exists' });
+                return;
+            }
+
+            // Check if admin email already exists
+            const existingUser = await User.findOne({ email: adminEmail });
+            if (existingUser) {
+                res.status(400).json({ error: 'User with this email already exists' });
+                return;
+            }
+
+            // Create company
             const company = new Company({
-                name,
-                email,
+                name: companyName,
+                email: companyEmail,
+                phone: companyPhone,
                 subscriptionPlan: subscriptionPlan || 'FREE_TRIAL',
                 isActive: true
             });
-
             await company.save();
-            res.status(201).json({ company, message: 'Company created successfully' });
+
+            // Create admin user with hashed password
+            const bcrypt = require('bcryptjs');
+            const hashedPassword = await bcrypt.hash(adminPassword, 10);
+
+            const adminUser = new User({
+                name: adminName,
+                email: adminEmail,
+                password: hashedPassword,
+                role: 'ADMIN',
+                company: company._id,
+                isActive: true
+            });
+            await adminUser.save();
+
+            res.status(201).json({
+                company,
+                adminUser: {
+                    _id: adminUser._id,
+                    name: adminUser.name,
+                    email: adminUser.email,
+                    role: adminUser.role
+                },
+                message: 'Company and admin user created successfully'
+            });
         } catch (error) {
             console.error('Create company error:', error);
             res.status(500).json({ error: 'Failed to create company' });
