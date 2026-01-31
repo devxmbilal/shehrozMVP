@@ -18,6 +18,8 @@ export interface IRoundResult {
     passed: boolean;
     startedAt?: Date;
     completedAt?: Date;
+    attempts: number;
+    expiresAt?: Date;
 }
 
 // Main Assessment interface
@@ -69,7 +71,7 @@ const mcqSchema = new Schema({
     difficulty: { type: String, enum: ['easy', 'hard'], required: true },
 }, { _id: false });
 
-const roundResultSchema = new Schema({
+const roundResultSchema = new Schema<IRoundResult>({
     questions: [mcqSchema],
     answers: {
         type: Map,
@@ -82,9 +84,11 @@ const roundResultSchema = new Schema({
     passed: { type: Boolean, default: false },
     startedAt: Date,
     completedAt: Date,
+    attempts: { type: Number, default: 0 },
+    expiresAt: Date,
 }, { _id: false });
 
-const assessmentSchema = new Schema<IAssessment>(
+const assessmentSchema = new Schema(
     {
         candidate: {
             type: Schema.Types.ObjectId,
@@ -111,6 +115,7 @@ const assessmentSchema = new Schema<IAssessment>(
                 totalQuestions: 0,
                 percentage: 0,
                 passed: false,
+                attempts: 0,
             }),
         },
 
@@ -123,6 +128,7 @@ const assessmentSchema = new Schema<IAssessment>(
                 totalQuestions: 0,
                 percentage: 0,
                 passed: false,
+                attempts: 0,
             }),
         },
 
