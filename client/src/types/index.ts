@@ -27,6 +27,8 @@ export interface Job {
     seniority: string;
     location?: string;
     salaryRange?: string;
+    coverImage?: string;
+    notificationEmail?: string;
     requirements?: {
         education: string[];
         experience: string[];
@@ -47,7 +49,7 @@ export interface Candidate {
     phone?: string;
     cvUrl: string;
     cvText: string;
-    source: 'linkedin' | 'email' | 'manual';
+    source: 'linkedin' | 'email' | 'manual' | 'referral' | 'job-board';
     compatibilityScore?: number;
     executiveSummary?: string;
     aiAnalysis?: {
@@ -66,6 +68,42 @@ export interface Candidate {
     };
     stage: 'SOURCING' | 'SCREENING' | 'AI_INTERVIEW' | 'MANUAL_INTERVIEW' | 'SELECTED' | 'REJECTED';
     job: string | Job;
+    company?: string;
+
+    // Talent Pool
+    inTalentPool?: boolean;
+    talentPoolAddedAt?: string;
+
+    // Tags & Notes
+    tags?: string[];
+    hrNotes?: {
+        content: string;
+        addedBy: string;
+        addedByName: string;
+        createdAt: string;
+    }[];
+
+    // Application History
+    applicationHistory?: {
+        job: string;
+        jobTitle: string;
+        appliedAt: string;
+        status: 'APPLIED' | 'IN_REVIEW' | 'SHORTLISTED' | 'REJECTED' | 'HIRED';
+        matchScore?: number;
+        notes?: string;
+    }[];
+
+    // Profile
+    skills?: string[];
+    experienceYears?: number;
+    currentTitle?: string;
+    location?: string;
+    linkedinUrl?: string;
+
+    // Outreach
+    lastContactedAt?: string;
+    contactAttempts?: number;
+
     createdAt: string;
     updatedAt: string;
 }

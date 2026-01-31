@@ -283,4 +283,303 @@ router.get('/compare/:jobId', param('jobId').isMongoId(), async (req: AuthReques
     }
 });
 
+// ==================== TALENT POOL ====================
+
+// Get talent pool candidates
+router.get('/talent-pool/all', async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { tags, skills, search } = req.query;
+
+        const filter: any = { inTalentPool: true };
+
+        // Filter by company through job
+        if (req.user?.company) {
+            const companyJobs = await Job.find({ company: req.user.company }).select('_id');
+            filter.job = { $in: companyJobs.map(j => j._id) };
+        }
+
+        if (tags) {
+            filter.tags = { $in: (tags as string).split(',') };
+        }
+
+        if (skills) {
+            filter.skills = { $in: (skills as string).split(',') };
+        }
+
+        if (search) {
+            filter.$or = [
+                { name: { $regex: search, $options: 'i' } },
+                { email: { $regex: search, $options: 'i' } },
+                { currentTitle: { $regex: search, $options: 'i' } },
+            ];
+        }
+
+        const candidates = await Candidate.find(filter)
+            .populate('job', 'title')
+            .select('name email phone skills currentTitle location tags compatibilityScore talentPoolAddedAt applicationHistory lastContactedAt')
+            .sort({ talentPoolAddedAt: -1 });
+
+        res.json({ candidates });
+    } catch (error) {
+        console.error('Get talent pool error:', error);
+        res.status(500).json({ error: 'Failed to fetch talent pool' });
+    }
+});
+
+// Add to talent pool
+router.post('/:id/talent-pool', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id);
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        candidate.inTalentPool = true;
+        candidate.talentPoolAddedAt = new Date();
+        await candidate.save();
+
+        await logActivity(
+            req.user!._id,
+            req.user!.company,
+            'ADD_TO_TALENT_POOL',
+            'Candidate',
+            candidate._id as string,
+            `Added ${candidate.name} to Talent Pool`
+        );
+
+        res.json({ message: 'Added to talent pool', candidate });
+    } catch (error) {
+        console.error('Add to talent pool error:', error);
+        res.status(500).json({ error: 'Failed to add to talent pool' });
+    }
+});
+
+// Remove from talent pool
+router.delete('/:id/talent-pool', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id);
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        candidate.inTalentPool = false;
+        candidate.talentPoolAddedAt = undefined;
+        await candidate.save();
+
+        res.json({ message: 'Removed from talent pool', candidate });
+    } catch (error) {
+        console.error('Remove from talent pool error:', error);
+        res.status(500).json({ error: 'Failed to remove from talent pool' });
+    }
+});
+
+// ==================== TAGS ====================
+
+// Update candidate tags
+router.put('/:id/tags', [
+    param('id').isMongoId(),
+    body('tags').isArray()
+], async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            res.status(400).json({ errors: errors.array() });
+            return;
+        }
+
+        const candidate = await Candidate.findById(req.params.id);
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        candidate.tags = req.body.tags;
+        await candidate.save();
+
+        res.json({ message: 'Tags updated', candidate });
+    } catch (error) {
+        console.error('Update tags error:', error);
+        res.status(500).json({ error: 'Failed to update tags' });
+    }
+});
+
+// Add single tag
+router.post('/:id/tags', [
+    param('id').isMongoId(),
+    body('tag').trim().notEmpty()
+], async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id);
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        const tag = req.body.tag.trim();
+        if (!candidate.tags.includes(tag)) {
+            candidate.tags.push(tag);
+            await candidate.save();
+        }
+
+        res.json({ message: 'Tag added', candidate });
+    } catch (error) {
+        console.error('Add tag error:', error);
+        res.status(500).json({ error: 'Failed to add tag' });
+    }
+});
+
+// ==================== HR NOTES ====================
+
+// Add note
+router.post('/:id/notes', [
+    param('id').isMongoId(),
+    body('content').trim().notEmpty()
+], async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id);
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        candidate.hrNotes.push({
+            content: req.body.content,
+            addedBy: req.user!._id,
+            addedByName: req.user!.name,
+            createdAt: new Date()
+        });
+        await candidate.save();
+
+        res.json({ message: 'Note added', notes: candidate.hrNotes });
+    } catch (error) {
+        console.error('Add note error:', error);
+        res.status(500).json({ error: 'Failed to add note' });
+    }
+});
+
+// Get notes
+router.get('/:id/notes', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id).select('hrNotes');
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        res.json({ notes: candidate.hrNotes });
+    } catch (error) {
+        console.error('Get notes error:', error);
+        res.status(500).json({ error: 'Failed to get notes' });
+    }
+});
+
+// ==================== APPLICATION HISTORY ====================
+
+// Get application history
+router.get('/:id/history', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id)
+            .populate('applicationHistory.job', 'title status')
+            .select('applicationHistory name email');
+
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        res.json({ history: candidate.applicationHistory, candidate: { name: candidate.name, email: candidate.email } });
+    } catch (error) {
+        console.error('Get history error:', error);
+        res.status(500).json({ error: 'Failed to get application history' });
+    }
+});
+
+// ==================== OUTREACH ====================
+
+// Log outreach attempt
+router.post('/:id/outreach', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id);
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        candidate.lastContactedAt = new Date();
+        candidate.contactAttempts = (candidate.contactAttempts || 0) + 1;
+
+        // Add note about outreach
+        if (req.body.note) {
+            candidate.hrNotes.push({
+                content: `📞 Outreach: ${req.body.note}`,
+                addedBy: req.user!._id,
+                addedByName: req.user!.name,
+                createdAt: new Date()
+            });
+        }
+
+        await candidate.save();
+
+        await logActivity(
+            req.user!._id,
+            req.user!.company,
+            'OUTREACH',
+            'Candidate',
+            candidate._id as string,
+            `Contacted ${candidate.name}`
+        );
+
+        res.json({ message: 'Outreach logged', candidate });
+    } catch (error) {
+        console.error('Log outreach error:', error);
+        res.status(500).json({ error: 'Failed to log outreach' });
+    }
+});
+
+// ==================== ENHANCED PROFILE ====================
+
+// Update candidate profile (skills, title, location, linkedin)
+router.put('/:id/profile', [
+    param('id').isMongoId()
+], async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id);
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        const { skills, currentTitle, location, linkedinUrl, experienceYears } = req.body;
+
+        if (skills) candidate.skills = skills;
+        if (currentTitle) candidate.currentTitle = currentTitle;
+        if (location) candidate.location = location;
+        if (linkedinUrl) candidate.linkedinUrl = linkedinUrl;
+        if (experienceYears !== undefined) candidate.experienceYears = experienceYears;
+
+        await candidate.save();
+
+        res.json({ message: 'Profile updated', candidate });
+    } catch (error) {
+        console.error('Update profile error:', error);
+        res.status(500).json({ error: 'Failed to update profile' });
+    }
+});
+
+// Get all unique tags used in company
+router.get('/meta/tags', async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const companyJobs = await Job.find({ company: req.user?.company }).select('_id');
+        const tags = await Candidate.distinct('tags', { job: { $in: companyJobs.map(j => j._id) } });
+
+        res.json({ tags });
+    } catch (error) {
+        console.error('Get tags error:', error);
+        res.status(500).json({ error: 'Failed to get tags' });
+    }
+});
+
 export default router;
+

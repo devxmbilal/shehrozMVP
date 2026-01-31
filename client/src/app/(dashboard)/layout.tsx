@@ -17,7 +17,8 @@ import {
     LogOut,
     Shield,
     Activity,
-    Brain
+    Brain,
+    Mail
 } from 'lucide-react';
 
 interface SidebarItem {
@@ -32,6 +33,7 @@ const allSidebarItems: SidebarItem[] = [
     { name: 'Jobs', href: '/jobs', icon: Briefcase },
     { name: 'Candidates', href: '/candidates', icon: Users },
     { name: 'Interviews', href: '/interviews', icon: MessageSquare },
+    { name: 'Email Agent', href: '/email-agent', icon: Mail, minRole: 'ADMIN' },
     { name: 'Reports', href: '/reports', icon: BarChart2, minRole: 'HR' },
     { name: 'Activity Logs', href: '/activity-logs', icon: Activity, minRole: 'ADMIN' },
     { name: 'User Management', href: '/users', icon: UserCog, minRole: 'ADMIN' },

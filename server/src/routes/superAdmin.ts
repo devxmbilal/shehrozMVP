@@ -1,17 +1,16 @@
+
 import { Router, Response } from 'express';
-import bcrypt from 'bcryptjs';
-import { AuthRequest, authMiddleware, superAdminOnly } from '../middleware/auth';
-import { Company, User, Job, Candidate, Interview } from '../models';
-import { PLAN_LIMITS } from '../models/Company';
+import { body, param, query, validationResult } from 'express-validator';
+import { User, Company, Job, Candidate, Interview } from '../models';
+import { authMiddleware, AuthRequest, requireRole } from '../middleware/auth';
 
 const router = Router();
 
-// All routes require SUPER_ADMIN
-router.use(authMiddleware, superAdminOnly);
+// Apply auth middleware and require SUPER_ADMIN role
+router.use(authMiddleware);
+router.use(requireRole('SUPER_ADMIN'));
 
-// ==================== DASHBOARD STATS ====================
-
-// GET /api/super-admin/dashboard - Get platform-wide stats
+// ============= DASHBOARD =============
 router.get('/dashboard', async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const [
@@ -20,439 +19,508 @@ router.get('/dashboard', async (req: AuthRequest, res: Response): Promise<void> 
             totalUsers,
             totalJobs,
             totalCandidates,
-            totalInterviews,
-            companiesByPlan,
-            recentCompanies,
+            totalInterviews
         ] = await Promise.all([
             Company.countDocuments(),
-            Company.countDocuments({ isActive: true, subscriptionEndDate: { $gte: new Date() } }),
-            User.countDocuments({ role: { $ne: 'SUPER_ADMIN' } }),
+            Company.countDocuments({ isActive: true }),
+            User.countDocuments(),
             Job.countDocuments(),
             Candidate.countDocuments(),
-            Interview.countDocuments(),
-            Company.aggregate([
-                { $group: { _id: '$subscriptionPlan', count: { $sum: 1 } } },
-            ]),
-            Company.find().sort({ createdAt: -1 }).limit(5).select('name email subscriptionPlan isActive createdAt'),
+            Interview.countDocuments()
         ]);
 
-        // Calculate MRR (Monthly Recurring Revenue) - placeholder pricing
-        const planPricing = {
-            FREE_TRIAL: 0,
-            STARTER: 49,
-            PRO: 149,
-            ENTERPRISE: 499,
-        };
+        // Get companies by subscription plan
+        const companiesByPlan = await Company.aggregate([
+            { $group: { _id: '$subscriptionPlan', count: { $sum: 1 } } }
+        ]);
 
-        let mrr = 0;
-        for (const plan of companiesByPlan) {
-            mrr += (planPricing[plan._id as keyof typeof planPricing] || 0) * plan.count;
-        }
+        const planCounts = companiesByPlan.reduce((acc, item) => {
+            acc[item._id || 'FREE_TRIAL'] = item.count;
+            return acc;
+        }, {} as Record<string, number>);
+
+        // Recent companies
+        const recentCompanies = await Company.find()
+            .sort({ createdAt: -1 })
+            .limit(5)
+            .select('name email subscriptionPlan isActive createdAt');
 
         res.json({
             stats: {
                 companies: {
                     total: totalCompanies,
                     active: activeCompanies,
-                    inactive: totalCompanies - activeCompanies,
+                    inactive: totalCompanies - activeCompanies
                 },
                 users: totalUsers,
                 jobs: totalJobs,
                 candidates: totalCandidates,
                 interviews: totalInterviews,
-                mrr,
-                companiesByPlan: companiesByPlan.reduce((acc, item) => {
-                    acc[item._id] = item.count;
-                    return acc;
-                }, {} as Record<string, number>),
+                mrr: 0, // Calculate from subscriptions if needed
+                companiesByPlan: planCounts
             },
-            recentCompanies,
+            recentCompanies
         });
-    } catch (error: any) {
-        res.status(500).json({ error: error.message });
+    } catch (error) {
+        console.error('Super admin dashboard error:', error);
+        res.status(500).json({ error: 'Failed to fetch dashboard data' });
     }
 });
 
-// ==================== COMPANY MANAGEMENT ====================
-
-// GET /api/super-admin/companies - List all companies
-router.get('/companies', async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-        const { status, plan, search, page = 1, limit = 20 } = req.query;
-
-        const query: any = {};
-
-        if (status === 'active') {
-            query.isActive = true;
-            query.subscriptionEndDate = { $gte: new Date() };
-        } else if (status === 'inactive') {
-            query.$or = [
-                { isActive: false },
-                { subscriptionEndDate: { $lt: new Date() } },
-            ];
-        }
-
-        if (plan) {
-            query.subscriptionPlan = plan;
-        }
-
-        if (search) {
-            query.$or = [
-                { name: { $regex: search, $options: 'i' } },
-                { email: { $regex: search, $options: 'i' } },
-            ];
-        }
-
-        const skip = (Number(page) - 1) * Number(limit);
-
-        const [companies, total] = await Promise.all([
-            Company.find(query)
-                .sort({ createdAt: -1 })
-                .skip(skip)
-                .limit(Number(limit)),
-            Company.countDocuments(query),
-        ]);
-
-        // Get additional stats for each company
-        const companiesWithStats = await Promise.all(
-            companies.map(async (company) => {
-                const [jobCount, recruiterCount, candidateCount] = await Promise.all([
-                    Job.countDocuments({ company: company._id }),
-                    User.countDocuments({ company: company._id, role: { $in: ['ADMIN', 'HR'] } }),
-                    Candidate.countDocuments({ company: company._id }),
-                ]);
-
-                return {
-                    ...company.toObject(),
-                    stats: {
-                        jobs: jobCount,
-                        recruiters: recruiterCount,
-                        candidates: candidateCount,
-                    },
-                };
-            })
-        );
-
-        res.json({
-            companies: companiesWithStats,
-            pagination: {
-                page: Number(page),
-                limit: Number(limit),
-                total,
-                pages: Math.ceil(total / Number(limit)),
-            },
-        });
-    } catch (error: any) {
-        res.status(500).json({ error: error.message });
-    }
-});
-
-// GET /api/super-admin/companies/:id - Get single company details
-router.get('/companies/:id', async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-        const company = await Company.findById(req.params.id);
-
-        if (!company) {
-            res.status(404).json({ error: 'Company not found' });
-            return;
-        }
-
-        // Get detailed stats
-        const [
-            jobs,
-            recruiters,
-            candidates,
-            interviews,
-            adminUser,
-        ] = await Promise.all([
-            Job.find({ company: company._id }).select('title status createdAt'),
-            User.find({ company: company._id, role: { $in: ['ADMIN', 'HR'] } }).select('name email role isActive lastLoginAt'),
-            Candidate.countDocuments({ company: company._id }),
-            Interview.countDocuments({ company: company._id }),
-            User.findOne({ company: company._id, role: 'ADMIN' }).select('name email'),
-        ]);
-
-        res.json({
-            company,
-            adminUser,
-            stats: {
-                totalJobs: jobs.length,
-                activeJobs: jobs.filter(j => j.status === 'ACTIVE').length,
-                recruiters: recruiters.length,
-                candidates,
-                interviews,
-            },
-            jobs,
-            recruiters,
-        });
-    } catch (error: any) {
-        res.status(500).json({ error: error.message });
-    }
-});
-
-// POST /api/super-admin/companies - Create new company with admin user
-router.post('/companies', async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-        const {
-            companyName,
-            companyEmail,
-            companyPhone,
-            adminName,
-            adminEmail,
-            adminPassword,
-            subscriptionPlan = 'FREE_TRIAL',
-        } = req.body;
-
-        // Check if company email exists
-        const existingCompany = await Company.findOne({ email: companyEmail });
-        if (existingCompany) {
-            res.status(400).json({ error: 'Company with this email already exists' });
-            return;
-        }
-
-        // Check if admin email exists
-        const existingUser = await User.findOne({ email: adminEmail });
-        if (existingUser) {
-            res.status(400).json({ error: 'User with this email already exists' });
-            return;
-        }
-
-        // Get plan limits
-        const limits = PLAN_LIMITS[subscriptionPlan as keyof typeof PLAN_LIMITS];
-        const subscriptionEndDate = new Date();
-        subscriptionEndDate.setDate(subscriptionEndDate.getDate() + limits.durationDays);
-
-        // Create company
-        const company = await Company.create({
-            name: companyName,
-            email: companyEmail,
-            phone: companyPhone,
-            subscriptionPlan,
-            subscriptionEndDate,
-            maxJobs: limits.maxJobs,
-            maxRecruiters: limits.maxRecruiters,
-            maxCandidatesPerMonth: limits.maxCandidatesPerMonth,
-        });
-
-        // Create admin user
-        const hashedPassword = await bcrypt.hash(adminPassword, 10);
-        const adminUser = await User.create({
-            name: adminName,
-            email: adminEmail,
-            password: hashedPassword,
-            role: 'ADMIN',
-            company: company._id,
-            createdBy: req.user!._id,
-        });
-
-        // Update company recruiter count
-        company.currentRecruiterCount = 1;
-        await company.save();
-
-        res.status(201).json({
-            message: 'Company and admin user created successfully',
-            company,
-            adminUser: {
-                _id: adminUser._id,
-                name: adminUser.name,
-                email: adminUser.email,
-                role: adminUser.role,
-            },
-        });
-    } catch (error: any) {
-        res.status(500).json({ error: error.message });
-    }
-});
-
-// PUT /api/super-admin/companies/:id - Update company
-router.put('/companies/:id', async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-        const {
-            name,
-            email,
-            phone,
-            subscriptionPlan,
-            subscriptionType,
-            subscriptionEndDate,
-            isActive,
-        } = req.body;
-
-        const company = await Company.findById(req.params.id);
-
-        if (!company) {
-            res.status(404).json({ error: 'Company not found' });
-            return;
-        }
-
-        // Update basic fields
-        if (name) company.name = name;
-        if (email) company.email = email;
-        if (phone) company.phone = phone;
-        if (isActive !== undefined) company.isActive = isActive;
-        if (subscriptionType) company.subscriptionType = subscriptionType;
-        if (subscriptionEndDate) company.subscriptionEndDate = new Date(subscriptionEndDate);
-
-        // Update plan and limits if plan changed
-        if (subscriptionPlan && subscriptionPlan !== company.subscriptionPlan) {
-            const limits = PLAN_LIMITS[subscriptionPlan as keyof typeof PLAN_LIMITS];
-            company.subscriptionPlan = subscriptionPlan;
-            company.maxJobs = limits.maxJobs;
-            company.maxRecruiters = limits.maxRecruiters;
-            company.maxCandidatesPerMonth = limits.maxCandidatesPerMonth;
-        }
-
-        await company.save();
-
-        res.json({ message: 'Company updated successfully', company });
-    } catch (error: any) {
-        res.status(500).json({ error: error.message });
-    }
-});
-
-// DELETE /api/super-admin/companies/:id - Delete company (soft delete)
-router.delete('/companies/:id', async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-        const company = await Company.findById(req.params.id);
-
-        if (!company) {
-            res.status(404).json({ error: 'Company not found' });
-            return;
-        }
-
-        // Soft delete - just deactivate
-        company.isActive = false;
-        await company.save();
-
-        // Deactivate all users under this company
-        await User.updateMany({ company: company._id }, { isActive: false });
-
-        res.json({ message: 'Company deactivated successfully' });
-    } catch (error: any) {
-        res.status(500).json({ error: error.message });
-    }
-});
-
-// POST /api/super-admin/companies/:id/extend - Extend subscription
-router.post('/companies/:id/extend', async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-        const { days } = req.body;
-
-        const company = await Company.findById(req.params.id);
-
-        if (!company) {
-            res.status(404).json({ error: 'Company not found' });
-            return;
-        }
-
-        const currentEnd = company.subscriptionEndDate > new Date()
-            ? company.subscriptionEndDate
-            : new Date();
-
-        company.subscriptionEndDate = new Date(currentEnd.getTime() + days * 24 * 60 * 60 * 1000);
-        company.isActive = true;
-        await company.save();
-
-        res.json({
-            message: `Subscription extended by ${days} days`,
-            newEndDate: company.subscriptionEndDate,
-        });
-    } catch (error: any) {
-        res.status(500).json({ error: error.message });
-    }
-});
-
-// ==================== USER MANAGEMENT ====================
-
-// GET /api/super-admin/users - List all users across platform
-router.get('/users', async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-        const { role, company, search, page = 1, limit = 20 } = req.query;
-
-        const query: any = { role: { $ne: 'SUPER_ADMIN' } };
-
-        if (role) query.role = role;
-        if (company) query.company = company;
-
-        if (search) {
-            query.$or = [
-                { name: { $regex: search, $options: 'i' } },
-                { email: { $regex: search, $options: 'i' } },
-            ];
-        }
-
-        const skip = (Number(page) - 1) * Number(limit);
-
-        const [users, total] = await Promise.all([
-            User.find(query)
-                .populate('company', 'name')
-                .sort({ createdAt: -1 })
-                .skip(skip)
-                .limit(Number(limit))
-                .select('-password'),
-            User.countDocuments(query),
-        ]);
-
-        res.json({
-            users,
-            pagination: {
-                page: Number(page),
-                limit: Number(limit),
-                total,
-                pages: Math.ceil(total / Number(limit)),
-            },
-        });
-    } catch (error: any) {
-        res.status(500).json({ error: error.message });
-    }
-});
-
-// ==================== ANALYTICS ====================
-
-// GET /api/super-admin/analytics - Platform analytics
+// ============= ANALYTICS =============
 router.get('/analytics', async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const thirtyDaysAgo = new Date();
         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-        const [
-            newCompaniesThisMonth,
-            newUsersThisMonth,
-            newJobsThisMonth,
-            newCandidatesThisMonth,
-            companiesOverTime,
-        ] = await Promise.all([
+        const [newCompanies, newUsers, newJobs, newCandidates] = await Promise.all([
             Company.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
-            User.countDocuments({ createdAt: { $gte: thirtyDaysAgo }, role: { $ne: 'SUPER_ADMIN' } }),
+            User.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
             Job.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
-            Candidate.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
-            Company.aggregate([
-                {
-                    $match: { createdAt: { $gte: thirtyDaysAgo } },
-                },
-                {
-                    $group: {
-                        _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-                        count: { $sum: 1 },
-                    },
-                },
-                { $sort: { _id: 1 } },
-            ]),
+            Candidate.countDocuments({ createdAt: { $gte: thirtyDaysAgo } })
+        ]);
+
+        // Companies over time (last 30 days)
+        const companiesOverTime = await Company.aggregate([
+            { $match: { createdAt: { $gte: thirtyDaysAgo } } },
+            {
+                $group: {
+                    _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+                    count: { $sum: 1 }
+                }
+            },
+            { $sort: { _id: 1 } }
         ]);
 
         res.json({
             thisMonth: {
-                newCompanies: newCompaniesThisMonth,
-                newUsers: newUsersThisMonth,
-                newJobs: newJobsThisMonth,
-                newCandidates: newCandidatesThisMonth,
+                newCompanies,
+                newUsers,
+                newJobs,
+                newCandidates
             },
             trends: {
-                companiesOverTime,
-            },
+                companiesOverTime
+            }
         });
-    } catch (error: any) {
-        res.status(500).json({ error: error.message });
+    } catch (error) {
+        console.error('Super admin analytics error:', error);
+        res.status(500).json({ error: 'Failed to fetch analytics' });
+    }
+});
+
+// ============= USERS =============
+// List all users
+router.get('/users', async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { search, role, page = '1', limit = '20' } = req.query;
+        const skip = (parseInt(page as string) - 1) * parseInt(limit as string);
+
+        const filter: any = {};
+        if (search) {
+            filter.$or = [
+                { name: { $regex: search, $options: 'i' } },
+                { email: { $regex: search, $options: 'i' } }
+            ];
+        }
+        if (role) filter.role = role;
+
+        const [users, total] = await Promise.all([
+            User.find(filter)
+                .populate('company', 'name')
+                .select('-password')
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(parseInt(limit as string)),
+            User.countDocuments(filter)
+        ]);
+
+        res.json({ users, total, page: parseInt(page as string), pages: Math.ceil(total / parseInt(limit as string)) });
+    } catch (error) {
+        console.error('List users error:', error);
+        res.status(500).json({ error: 'Failed to fetch users' });
+    }
+});
+
+// Update user
+router.put('/users/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { name, email, role, isActive } = req.body;
+
+        const user = await User.findByIdAndUpdate(
+            req.params.id,
+            { $set: { name, email, role, isActive } },
+            { new: true, runValidators: true }
+        ).select('-password').populate('company', 'name');
+
+        if (!user) {
+            res.status(404).json({ error: 'User not found' });
+            return;
+        }
+
+        res.json({ user, message: 'User updated successfully' });
+    } catch (error) {
+        console.error('Update user error:', error);
+        res.status(500).json({ error: 'Failed to update user' });
+    }
+});
+
+// Toggle user active status
+router.patch('/users/:id/toggle-status', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const user = await User.findById(req.params.id);
+        if (!user) {
+            res.status(404).json({ error: 'User not found' });
+            return;
+        }
+
+        user.isActive = !user.isActive;
+        await user.save();
+
+        res.json({
+            user: { _id: user._id, isActive: user.isActive },
+            message: `User ${user.isActive ? 'activated' : 'deactivated'} successfully`
+        });
+    } catch (error) {
+        console.error('Toggle user status error:', error);
+        res.status(500).json({ error: 'Failed to toggle user status' });
+    }
+});
+
+// Get single user
+router.get('/users/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const user = await User.findById(req.params.id).populate('company', 'name');
+        if (!user) {
+            res.status(404).json({ error: 'User not found' });
+            return;
+        }
+
+        res.json({ user });
+    } catch (error) {
+        console.error('Get user error:', error);
+        res.status(500).json({ error: 'Failed to fetch user' });
+    }
+});
+
+// Update user
+router.put('/users/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { name, email, role, isActive, company } = req.body;
+
+        // Check if trying to change own role
+        if (req.user?._id.toString() === req.params.id && role && role !== req.user.role) {
+            res.status(400).json({ error: 'Cannot change your own role' });
+            return;
+        }
+
+        const updateData: any = {};
+        if (name !== undefined) updateData.name = name;
+        if (email !== undefined) updateData.email = email;
+        if (role !== undefined) updateData.role = role;
+        if (isActive !== undefined) updateData.isActive = isActive;
+        if (company !== undefined) updateData.company = company || null;
+
+        const user = await User.findByIdAndUpdate(
+            req.params.id,
+            { $set: updateData },
+            { new: true }
+        ).populate('company', 'name');
+
+        if (!user) {
+            res.status(404).json({ error: 'User not found' });
+            return;
+        }
+
+        res.json({ user, message: 'User updated successfully' });
+    } catch (error) {
+        console.error('Update user error:', error);
+        res.status(500).json({ error: 'Failed to update user' });
+    }
+});
+
+// Delete user
+router.delete('/users/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const user = await User.findById(req.params.id);
+        if (!user) {
+            res.status(404).json({ error: 'User not found' });
+            return;
+        }
+
+        // Prevent deleting yourself
+        if (user._id.toString() === req.user?._id.toString()) {
+            res.status(400).json({ error: 'Cannot delete your own account' });
+            return;
+        }
+
+        await User.findByIdAndDelete(req.params.id);
+        res.json({ message: 'User deleted successfully' });
+    } catch (error) {
+        console.error('Delete user error:', error);
+        res.status(500).json({ error: 'Failed to delete user' });
+    }
+});
+
+// ============= COMPANIES =============
+// List all companies
+router.get('/companies', async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { search, status, plan, page = '1', limit = '20' } = req.query;
+        const skip = (parseInt(page as string) - 1) * parseInt(limit as string);
+
+        const filter: any = {};
+        if (search) {
+            filter.$or = [
+                { name: { $regex: search, $options: 'i' } },
+                { email: { $regex: search, $options: 'i' } }
+            ];
+        }
+        if (status === 'active') filter.isActive = true;
+        if (status === 'inactive') filter.isActive = false;
+        if (plan) filter.subscriptionPlan = plan;
+
+        const [companies, total] = await Promise.all([
+            Company.find(filter)
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(parseInt(limit as string)),
+            Company.countDocuments(filter)
+        ]);
+
+        res.json({ companies, total, page: parseInt(page as string), pages: Math.ceil(total / parseInt(limit as string)) });
+    } catch (error) {
+        console.error('List companies error:', error);
+        res.status(500).json({ error: 'Failed to fetch companies' });
+    }
+});
+
+// Get single company
+router.get('/companies/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const company = await Company.findById(req.params.id);
+        if (!company) {
+            res.status(404).json({ error: 'Company not found' });
+            return;
+        }
+
+        // Get stats
+        const [recruiters, jobs, candidates] = await Promise.all([
+            User.countDocuments({ company: company._id }),
+            Job.countDocuments({ company: company._id }),
+            Candidate.countDocuments({ job: { $in: await Job.find({ company: company._id }).distinct('_id') } })
+        ]);
+
+        res.json({
+            company: {
+                ...company.toObject(),
+                stats: { recruiters, jobs, candidates }
+            }
+        });
+    } catch (error) {
+        console.error('Get company error:', error);
+        res.status(500).json({ error: 'Failed to fetch company' });
+    }
+});
+
+// Update company
+router.put('/companies/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { name, email, phone, subscriptionPlan, subscriptionType, subscriptionEndDate, maxJobs, maxRecruiters, maxCandidatesPerMonth, isActive } = req.body;
+
+        const updateData: any = {};
+        if (name !== undefined) updateData.name = name;
+        if (email !== undefined) updateData.email = email;
+        if (phone !== undefined) updateData.phone = phone;
+        if (subscriptionPlan !== undefined) updateData.subscriptionPlan = subscriptionPlan;
+        if (subscriptionType !== undefined) updateData.subscriptionType = subscriptionType;
+        if (subscriptionEndDate !== undefined) updateData.subscriptionEndDate = subscriptionEndDate;
+        if (maxJobs !== undefined) updateData.maxJobs = maxJobs;
+        if (maxRecruiters !== undefined) updateData.maxRecruiters = maxRecruiters;
+        if (maxCandidatesPerMonth !== undefined) updateData.maxCandidatesPerMonth = maxCandidatesPerMonth;
+        if (isActive !== undefined) updateData.isActive = isActive;
+
+        const company = await Company.findByIdAndUpdate(
+            req.params.id,
+            { $set: updateData },
+            { new: true }
+        );
+
+        if (!company) {
+            res.status(404).json({ error: 'Company not found' });
+            return;
+        }
+
+        res.json({ company, message: 'Company updated successfully' });
+    } catch (error) {
+        console.error('Update company error:', error);
+        res.status(500).json({ error: 'Failed to update company' });
+    }
+});
+
+// Create company
+router.post('/companies',
+    [
+        body('name').trim().notEmpty(),
+        body('email').isEmail().normalizeEmail(),
+    ],
+    async (req: AuthRequest, res: Response): Promise<void> => {
+        try {
+            const errors = validationResult(req);
+            if (!errors.isEmpty()) {
+                res.status(400).json({ errors: errors.array() });
+                return;
+            }
+
+            const { name, email, subscriptionPlan } = req.body;
+
+            const company = new Company({
+                name,
+                email,
+                subscriptionPlan: subscriptionPlan || 'FREE_TRIAL',
+                isActive: true
+            });
+
+            await company.save();
+            res.status(201).json({ company, message: 'Company created successfully' });
+        } catch (error) {
+            console.error('Create company error:', error);
+            res.status(500).json({ error: 'Failed to create company' });
+        }
+    }
+);
+
+// Toggle company status
+router.patch('/companies/:id/toggle-status', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const company = await Company.findById(req.params.id);
+        if (!company) {
+            res.status(404).json({ error: 'Company not found' });
+            return;
+        }
+
+        const newStatus = !company.isActive;
+        await Company.findByIdAndUpdate(req.params.id, { isActive: newStatus });
+
+        res.json({
+            company: { _id: company._id, isActive: newStatus },
+            message: `Company ${newStatus ? 'activated' : 'deactivated'} successfully`
+        });
+    } catch (error) {
+        console.error('Toggle company status error:', error);
+        res.status(500).json({ error: 'Failed to toggle company status' });
+    }
+});
+
+// Delete company
+router.delete('/companies/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const company = await Company.findById(req.params.id);
+        if (!company) {
+            res.status(404).json({ error: 'Company not found' });
+            return;
+        }
+
+        // Delete all related data
+        const users = await User.find({ company: company._id });
+        const jobs = await Job.find({ company: company._id });
+        const jobIds = jobs.map(j => j._id);
+
+        await Promise.all([
+            User.deleteMany({ company: company._id }),
+            Job.deleteMany({ company: company._id }),
+            Candidate.deleteMany({ job: { $in: jobIds } }),
+            Interview.deleteMany({ interviewer: { $in: users.map(u => u._id) } }),
+            Company.findByIdAndDelete(company._id)
+        ]);
+
+        res.json({ message: 'Company and all related data deleted successfully' });
+    } catch (error) {
+        console.error('Delete company error:', error);
+        res.status(500).json({ error: 'Failed to delete company' });
+    }
+});
+
+// ============= SYSTEM CONFIG =============
+// Get system configuration
+router.get('/system-config', async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { SystemConfig } = require('../models');
+        let config = await SystemConfig.findOne({ key: 'main' });
+
+        if (!config) {
+            config = await SystemConfig.create({ key: 'main' });
+        }
+
+        res.json({ config });
+    } catch (error) {
+        console.error('Get system config error:', error);
+        res.status(500).json({ error: 'Failed to fetch system configuration' });
+    }
+});
+
+// Update system configuration
+router.put('/system-config', async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { SystemConfig } = require('../models');
+        const { platformName, supportEmail, defaultTrialDays, subscriptionPlans, aiProviders } = req.body;
+
+        let config = await SystemConfig.findOne({ key: 'main' });
+
+        if (!config) {
+            config = new SystemConfig({ key: 'main' });
+        }
+
+        if (platformName !== undefined) config.platformName = platformName;
+        if (supportEmail !== undefined) config.supportEmail = supportEmail;
+        if (defaultTrialDays !== undefined) config.defaultTrialDays = defaultTrialDays;
+        if (subscriptionPlans !== undefined) config.subscriptionPlans = subscriptionPlans;
+        if (aiProviders !== undefined) config.aiProviders = aiProviders;
+        config.updatedBy = req.user?._id;
+
+        await config.save();
+
+        res.json({ config, message: 'System configuration updated successfully' });
+    } catch (error) {
+        console.error('Update system config error:', error);
+        res.status(500).json({ error: 'Failed to update system configuration' });
+    }
+});
+
+// Update a single subscription plan
+router.put('/system-config/plans/:planKey', async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { SystemConfig } = require('../models');
+        const { planKey } = req.params;
+        const planUpdate = req.body;
+
+        const config = await SystemConfig.findOne({ key: 'main' });
+        if (!config) {
+            res.status(404).json({ error: 'System config not found' });
+            return;
+        }
+
+        const planIndex = config.subscriptionPlans.findIndex((p: any) => p.key === planKey);
+        if (planIndex === -1) {
+            res.status(404).json({ error: 'Plan not found' });
+            return;
+        }
+
+        // Update specific plan fields
+        Object.assign(config.subscriptionPlans[planIndex], planUpdate);
+        config.updatedBy = req.user?._id;
+
+        await config.save();
+
+        res.json({
+            plan: config.subscriptionPlans[planIndex],
+            message: 'Subscription plan updated successfully'
+        });
+    } catch (error) {
+        console.error('Update subscription plan error:', error);
+        res.status(500).json({ error: 'Failed to update subscription plan' });
     }
 });
 
 export default router;
+

@@ -215,7 +215,29 @@ export default function JobDetailPage() {
                 {/* Job Description */}
                 <div className="lg:col-span-2 card shadow-2xl overflow-hidden border-none p-0 bg-slate-500/[0.02] relative">
                     <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-600/20"></div>
+
+                    {/* Cover Image */}
+                    {job.coverImage && (
+                        <div className="w-full h-48 relative overflow-hidden">
+                            <img
+                                src={job.coverImage}
+                                alt={job.title}
+                                className="w-full h-full object-cover"
+                                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
+                        </div>
+                    )}
+
                     <div className="p-10">
+                        {/* Notification Email Badge */}
+                        {job.notificationEmail && (
+                            <div className="mb-6 flex items-center gap-2 text-[9px] font-black uppercase tracking-widest opacity-40">
+                                <Mail className="w-3 h-3" />
+                                Notifications: {job.notificationEmail}
+                            </div>
+                        )}
+
                         <h2 className="text-[10px] font-black uppercase mb-10 tracking-[0.3em] opacity-30 flex items-center gap-4">
                             Operational Description
                             <div className="h-px flex-1 bg-slate-500/5"></div>

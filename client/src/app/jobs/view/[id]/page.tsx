@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { publicApi } from '@/lib/api';
-import { Briefcase, MapPin, Building2, Users, ArrowRight } from 'lucide-react';
+import { Briefcase, MapPin, Building2, Users, ArrowRight, Mail } from 'lucide-react';
 
 interface PublicJob {
     _id: string;
@@ -14,12 +14,15 @@ interface PublicJob {
     seniority: string;
     location?: string;
     salaryRange?: string;
+    coverImage?: string;
+    notificationEmail?: string;
     requirements?: {
         skills?: string[];
         experience?: string[];
     };
     company?: {
         name: string;
+        email?: string;
     };
 }
 
@@ -82,6 +85,19 @@ export default function PublicJobViewPage() {
                     </Link>
                 </div>
             </header>
+
+            {/* Cover Image Banner */}
+            {job.coverImage && (
+                <div className="w-full h-64 relative overflow-hidden">
+                    <img
+                        src={job.coverImage}
+                        alt={job.title}
+                        className="w-full h-full object-cover"
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent"></div>
+                </div>
+            )}
 
             {/* Main Content */}
             <main className="max-w-5xl mx-auto px-6 py-12">
@@ -176,6 +192,16 @@ export default function PublicJobViewPage() {
                             <h2 className="text-2xl font-black uppercase tracking-tight mb-4" style={{ color: 'var(--text)' }}>Ready for deployment?</h2>
                             <p className="opacity-40 text-xs font-bold uppercase tracking-widest mb-10 italic leading-relaxed">Initialize your application sequence via the SAHROS terminal interface.</p>
                             <div className="space-y-4">
+                                {/* Apply via Email - Primary CTA */}
+                                {(job.notificationEmail || job.company?.email) && (
+                                    <a
+                                        href={`mailto:${job.notificationEmail || job.company?.email}?subject=${encodeURIComponent(`[JOB-${job._id}] Application for ${job.title}`)}&body=${encodeURIComponent(`Dear Hiring Team,\n\nI am interested in applying for the ${job.title} position at ${job.company?.name || 'your company'}.\n\nPlease find my CV attached.\n\nBest regards`)}`}
+                                        className="p-4 rounded-2xl bg-green-600 text-white shadow-2xl shadow-green-600/30 font-black uppercase text-[10px] tracking-[0.3em] hover:scale-[1.02] transition-transform w-full inline-flex items-center justify-center gap-3"
+                                    >
+                                        <Mail className="w-4 h-4" />
+                                        APPLY VIA EMAIL
+                                    </a>
+                                )}
                                 <Link href="/register" className="p-4 rounded-2xl bg-blue-600 text-white shadow-2xl shadow-blue-600/30 font-black uppercase text-[10px] tracking-[0.3em] hover:scale-[1.02] transition-transform w-full inline-block text-center">
                                     INITIALIZE IDENTITY
                                 </Link>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Building2, Plus, Search, Filter, ChevronLeft, ChevronRight, Users, Briefcase, FileText } from 'lucide-react';
+import { Building2, Plus, Search, Filter, ChevronLeft, ChevronRight, Users, Briefcase, FileText, Power, Trash2 } from 'lucide-react';
 
 interface Company {
     _id: string;
@@ -28,6 +28,7 @@ export default function CompaniesPage() {
     const [statusFilter, setStatusFilter] = useState('');
     const [planFilter, setPlanFilter] = useState('');
     const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, pages: 0 });
+    const [actionLoading, setActionLoading] = useState<string | null>(null);
 
     const fetchCompanies = async () => {
         try {
@@ -40,14 +41,26 @@ export default function CompaniesPage() {
             if (statusFilter) params.set('status', statusFilter);
             if (planFilter) params.set('plan', planFilter);
 
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/super-admin/companies?${params}`, {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies?${params}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
+
+            if (!res.ok) {
+                setCompanies([]);
+                return;
+            }
+
             const data = await res.json();
-            setCompanies(data.companies);
-            setPagination(data.pagination);
+            setCompanies(data.companies || []);
+            setPagination(prev => ({
+                ...prev,
+                total: data.total || 0,
+                pages: data.pages || 0,
+                page: data.page || prev.page
+            }));
         } catch (error) {
             console.error('Failed to fetch companies:', error);
+            setCompanies([]);
         } finally {
             setLoading(false);
         }
@@ -61,6 +74,46 @@ export default function CompaniesPage() {
         e.preventDefault();
         setPagination({ ...pagination, page: 1 });
         fetchCompanies();
+    };
+
+    const toggleCompanyStatus = async (companyId: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setActionLoading(companyId);
+        try {
+            const token = localStorage.getItem('superAdminToken');
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies/${companyId}/toggle-status`, {
+                method: 'PATCH',
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (res.ok) {
+                setCompanies(companies.map(c => c._id === companyId ? { ...c, isActive: !c.isActive } : c));
+            }
+        } catch (error) {
+            console.error('Toggle status error:', error);
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+    const deleteCompany = async (companyId: string, companyName: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!confirm(`Are you sure you want to delete "${companyName}"? This will also delete all users, jobs, and candidates associated with this company.`)) return;
+
+        setActionLoading(companyId);
+        try {
+            const token = localStorage.getItem('superAdminToken');
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies/${companyId}`, {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (res.ok) {
+                setCompanies(companies.filter(c => c._id !== companyId));
+            }
+        } catch (error) {
+            console.error('Delete company error:', error);
+        } finally {
+            setActionLoading(null);
+        }
     };
 
     const planColors: Record<string, string> = {
@@ -156,12 +209,13 @@ export default function CompaniesPage() {
                             <th className="text-center p-5 text-[9px] font-black uppercase tracking-[0.2em] opacity-40">Candidates</th>
                             <th className="text-left p-5 text-[9px] font-black uppercase tracking-[0.2em] opacity-40">Expires</th>
                             <th className="text-center p-5 text-[9px] font-black uppercase tracking-[0.2em] opacity-40">Status</th>
+                            <th className="text-center p-5 text-[9px] font-black uppercase tracking-[0.2em] opacity-40">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {companies.length === 0 ? (
                             <tr>
-                                <td colSpan={7} className="p-12 text-center opacity-30 font-black uppercase text-[10px] tracking-widest italic">
+                                <td colSpan={8} className="p-12 text-center opacity-30 font-black uppercase text-[10px] tracking-widest italic">
                                     No organizations found
                                 </td>
                             </tr>
@@ -192,19 +246,19 @@ export default function CompaniesPage() {
                                     <td className="p-5 text-center">
                                         <div className="flex items-center justify-center gap-1.5">
                                             <Users className="w-4 h-4 text-blue-600" />
-                                            <span className="font-black text-sm">{company.stats.recruiters}</span>
+                                            <span className="font-black text-sm">{company.stats?.recruiters ?? 0}</span>
                                         </div>
                                     </td>
                                     <td className="p-5 text-center">
                                         <div className="flex items-center justify-center gap-1.5">
                                             <Briefcase className="w-4 h-4 text-purple-600" />
-                                            <span className="font-black text-sm">{company.stats.jobs}</span>
+                                            <span className="font-black text-sm">{company.stats?.jobs ?? 0}</span>
                                         </div>
                                     </td>
                                     <td className="p-5 text-center">
                                         <div className="flex items-center justify-center gap-1.5">
                                             <FileText className="w-4 h-4 text-indigo-600" />
-                                            <span className="font-black text-sm">{company.stats.candidates}</span>
+                                            <span className="font-black text-sm">{company.stats?.candidates ?? 0}</span>
                                         </div>
                                     </td>
                                     <td className="p-5">
@@ -219,6 +273,26 @@ export default function CompaniesPage() {
                                             }`}>
                                             {company.isActive && !isExpired(company.subscriptionEndDate) ? 'Active' : 'Inactive'}
                                         </span>
+                                    </td>
+                                    <td className="p-5">
+                                        <div className="flex items-center justify-center gap-2">
+                                            <button
+                                                onClick={(e) => toggleCompanyStatus(company._id, e)}
+                                                disabled={actionLoading === company._id}
+                                                title={company.isActive ? 'Deactivate' : 'Activate'}
+                                                className={`p-2 rounded-lg transition-all ${company.isActive ? 'bg-orange-600/10 text-orange-600 hover:bg-orange-600/20' : 'bg-green-600/10 text-green-600 hover:bg-green-600/20'} disabled:opacity-50`}
+                                            >
+                                                <Power className="w-4 h-4" />
+                                            </button>
+                                            <button
+                                                onClick={(e) => deleteCompany(company._id, company.name, e)}
+                                                disabled={actionLoading === company._id}
+                                                title="Delete Company"
+                                                className="p-2 rounded-lg bg-red-600/10 text-red-600 hover:bg-red-600/20 transition-all disabled:opacity-50"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))

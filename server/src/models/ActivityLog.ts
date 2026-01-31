@@ -6,7 +6,8 @@ export type ActivityAction =
     | 'UPLOAD_CV' | 'ANALYZE_CV'
     | 'CREATE_INTERVIEW' | 'COMPLETE_INTERVIEW'
     | 'CREATE_USER' | 'UPDATE_USER' | 'DELETE_USER'
-    | 'UPDATE_SETTINGS';
+    | 'UPDATE_SETTINGS'
+    | 'UPDATE_ASSESSMENT_CONFIG' | 'START_ASSESSMENT' | 'OVERRIDE_ASSESSMENT' | 'HIRE_CANDIDATE' | 'REJECT_CANDIDATE';
 
 export interface IActivityLog extends Document {
     user: Types.ObjectId;
@@ -34,7 +35,8 @@ const activityLogSchema = new Schema<IActivityLog>(
                 'UPLOAD_CV', 'ANALYZE_CV',
                 'CREATE_INTERVIEW', 'COMPLETE_INTERVIEW',
                 'CREATE_USER', 'UPDATE_USER', 'DELETE_USER',
-                'UPDATE_SETTINGS'
+                'UPDATE_SETTINGS',
+                'UPDATE_ASSESSMENT_CONFIG', 'START_ASSESSMENT', 'OVERRIDE_ASSESSMENT', 'HIRE_CANDIDATE', 'REJECT_CANDIDATE'
             ],
             required: true,
         },

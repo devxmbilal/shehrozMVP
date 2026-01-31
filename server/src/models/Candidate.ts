@@ -8,7 +8,7 @@ export type CandidateStage =
     | 'SELECTED'
     | 'REJECTED';
 
-export type CandidateSource = 'linkedin' | 'email' | 'manual';
+export type CandidateSource = 'linkedin' | 'email' | 'manual' | 'referral' | 'job-board';
 
 export interface IAIAnalysis {
     experienceMatch?: string;
@@ -23,6 +23,24 @@ export interface ISuggestedQuestions {
     behavioral?: string[];
     leadership?: string[];
     functional?: string[];
+}
+
+// Application history entry
+export interface IApplicationHistory {
+    job: Types.ObjectId;
+    jobTitle: string;
+    appliedAt: Date;
+    status: 'APPLIED' | 'IN_REVIEW' | 'SHORTLISTED' | 'REJECTED' | 'HIRED';
+    matchScore?: number;
+    notes?: string;
+}
+
+// HR Note entry
+export interface IHRNote {
+    content: string;
+    addedBy: Types.ObjectId;
+    addedByName: string;
+    createdAt: Date;
 }
 
 export interface ICandidate extends Document {
@@ -41,6 +59,26 @@ export interface ICandidate extends Document {
     assessmentResults?: any;
     stage: CandidateStage;
     job: Types.ObjectId;
+    company: Types.ObjectId;
+
+    // New Talent Management Fields
+    inTalentPool: boolean;
+    talentPoolAddedAt?: Date;
+    tags: string[];
+    hrNotes: IHRNote[];
+    applicationHistory: IApplicationHistory[];
+
+    // Skills extracted from CV
+    skills: string[];
+    experienceYears?: number;
+    currentTitle?: string;
+    location?: string;
+    linkedinUrl?: string;
+
+    // Outreach tracking
+    lastContactedAt?: Date;
+    contactAttempts: number;
+
     createdAt: Date;
     updatedAt: Date;
 }
@@ -72,7 +110,7 @@ const candidateSchema = new Schema<ICandidate>(
         },
         source: {
             type: String,
-            enum: ['linkedin', 'email', 'manual'],
+            enum: ['linkedin', 'email', 'manual', 'referral', 'job-board'],
             required: true,
         },
         compatibilityScore: {
@@ -115,6 +153,61 @@ const candidateSchema = new Schema<ICandidate>(
             ref: 'Job',
             required: true,
         },
+        company: {
+            type: Schema.Types.ObjectId,
+            ref: 'Company',
+        },
+
+        // Talent Pool
+        inTalentPool: {
+            type: Boolean,
+            default: false,
+        },
+        talentPoolAddedAt: {
+            type: Date,
+        },
+
+        // Tags for categorization
+        tags: [{
+            type: String,
+            trim: true,
+        }],
+
+        // HR Notes
+        hrNotes: [{
+            content: { type: String, required: true },
+            addedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+            addedByName: String,
+            createdAt: { type: Date, default: Date.now },
+        }],
+
+        // Application History
+        applicationHistory: [{
+            job: { type: Schema.Types.ObjectId, ref: 'Job' },
+            jobTitle: String,
+            appliedAt: { type: Date, default: Date.now },
+            status: {
+                type: String,
+                enum: ['APPLIED', 'IN_REVIEW', 'SHORTLISTED', 'REJECTED', 'HIRED'],
+                default: 'APPLIED',
+            },
+            matchScore: Number,
+            notes: String,
+        }],
+
+        // Additional profile info
+        skills: [String],
+        experienceYears: Number,
+        currentTitle: String,
+        location: String,
+        linkedinUrl: String,
+
+        // Outreach tracking
+        lastContactedAt: Date,
+        contactAttempts: {
+            type: Number,
+            default: 0,
+        },
     },
     {
         timestamps: true,
@@ -125,5 +218,8 @@ const candidateSchema = new Schema<ICandidate>(
 candidateSchema.index({ job: 1, stage: 1 });
 candidateSchema.index({ email: 1, job: 1 });
 candidateSchema.index({ compatibilityScore: -1 });
+candidateSchema.index({ company: 1, inTalentPool: 1 });
+candidateSchema.index({ tags: 1 });
+candidateSchema.index({ 'applicationHistory.job': 1 });
 
 export default mongoose.model<ICandidate>('Candidate', candidateSchema);

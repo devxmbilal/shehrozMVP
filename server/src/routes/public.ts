@@ -12,8 +12,8 @@ const upload = multer({ storage: multer.memoryStorage() });
 router.get('/jobs/:id', param('id').isMongoId(), async (req: Request, res: Response): Promise<void> => {
     try {
         const job = await Job.findById(req.params.id)
-            .select('title description industry seniority location salaryRange requirements status company')
-            .populate('company', 'name');
+            .select('title description industry seniority location salaryRange requirements status company coverImage notificationEmail')
+            .populate('company', 'name email');
 
         if (!job) {
             res.status(404).json({ error: 'Job not found' });

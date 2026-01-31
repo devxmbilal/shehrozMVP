@@ -25,7 +25,7 @@ export default function NewCompanyPage() {
 
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/super-admin/companies`, {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

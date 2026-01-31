@@ -20,9 +20,10 @@ import userRoutes from './routes/users';
 import activityLogRoutes from './routes/activityLogs';
 import emailRoutes from './routes/email';
 import publicRoutes from './routes/public';
-import assessmentRoutes from './routes/assessment';
+import assessmentRoutes from './routes/assessments';  // Updated to new 3-round system
 import superAdminRoutes from './routes/superAdmin';
 import candidatePortalRoutes from './routes/candidate';
+import emailAgentRoutes from './routes/emailAgent';
 
 const app: Application = express();
 const PORT = process.env.PORT || 5000;
@@ -62,6 +63,7 @@ app.use('/api/public', publicRoutes);
 app.use('/api/assessment', assessmentRoutes);
 app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/candidate', candidatePortalRoutes);
+app.use('/api/email-agent', emailAgentRoutes);
 
 // 404 Handler
 app.use((req: Request, res: Response) => {

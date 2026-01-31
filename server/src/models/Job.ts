@@ -16,6 +16,8 @@ export interface IJob extends Document {
     seniority: string;
     location?: string;
     salaryRange?: string;
+    coverImage?: string;
+    notificationEmail?: string;
     requirements?: IRequirements;
     status: JobStatus;
     company: Types.ObjectId;
@@ -52,6 +54,15 @@ const jobSchema = new Schema<IJob>(
         salaryRange: {
             type: String,
             trim: true,
+        },
+        coverImage: {
+            type: String,
+            trim: true,
+        },
+        notificationEmail: {
+            type: String,
+            trim: true,
+            lowercase: true,
         },
         requirements: {
             education: [String],

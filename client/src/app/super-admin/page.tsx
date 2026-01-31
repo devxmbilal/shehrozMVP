@@ -31,7 +31,7 @@ export default function SuperAdminLoginPage() {
         setLoading(true);
 
         try {
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/login`, {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password }),
@@ -48,9 +48,14 @@ export default function SuperAdminLoginPage() {
                 throw new Error('Access denied. Super Admin credentials required.');
             }
 
-            // Store separately from regular login
+            // Store separately from regular login - only essential fields to avoid quota error
             localStorage.setItem('superAdminToken', data.token);
-            localStorage.setItem('superAdminUser', JSON.stringify(data.user));
+            localStorage.setItem('superAdminUser', JSON.stringify({
+                _id: data.user._id,
+                name: data.user.name,
+                email: data.user.email,
+                role: data.user.role
+            }));
 
             router.push('/super-admin/dashboard');
         } catch (err: any) {

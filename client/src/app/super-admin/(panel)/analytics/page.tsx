@@ -23,13 +23,27 @@ export default function AnalyticsPage() {
         const fetchAnalytics = async () => {
             try {
                 const token = localStorage.getItem('superAdminToken');
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/super-admin/analytics`, {
+                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/analytics`, {
                     headers: { Authorization: `Bearer ${token}` },
                 });
+
+                if (!res.ok) {
+                    // API not available, use defaults
+                    setAnalytics({
+                        thisMonth: { newCompanies: 0, newUsers: 0, newJobs: 0, newCandidates: 0 },
+                        trends: { companiesOverTime: [] }
+                    });
+                    return;
+                }
+
                 const data = await res.json();
                 setAnalytics(data);
             } catch (error) {
                 console.error('Failed to fetch analytics:', error);
+                setAnalytics({
+                    thisMonth: { newCompanies: 0, newUsers: 0, newJobs: 0, newCandidates: 0 },
+                    trends: { companiesOverTime: [] }
+                });
             } finally {
                 setLoading(false);
             }

@@ -71,6 +71,31 @@ export const candidatesApi = {
     updateStage: (id: string, stage: string) =>
         api.put(`/candidates/${id}/stage`, { stage }),
     compare: (jobId: string) => api.get(`/candidates/compare/${jobId}`),
+
+    // Talent Pool
+    getTalentPool: (params?: { search?: string; tags?: string; skills?: string }) =>
+        api.get('/candidates/talent-pool/all', { params }),
+    addToTalentPool: (id: string) => api.post(`/candidates/${id}/talent-pool`),
+    removeFromTalentPool: (id: string) => api.delete(`/candidates/${id}/talent-pool`),
+
+    // Tags
+    updateTags: (id: string, tags: string[]) => api.put(`/candidates/${id}/tags`, { tags }),
+    addTag: (id: string, tag: string) => api.post(`/candidates/${id}/tags`, { tag }),
+    getAllTags: () => api.get('/candidates/meta/tags'),
+
+    // Notes
+    addNote: (id: string, content: string) => api.post(`/candidates/${id}/notes`, { content }),
+    getNotes: (id: string) => api.get(`/candidates/${id}/notes`),
+
+    // Application History
+    getHistory: (id: string) => api.get(`/candidates/${id}/history`),
+
+    // Outreach
+    logOutreach: (id: string, note?: string) => api.post(`/candidates/${id}/outreach`, { note }),
+
+    // Profile
+    updateProfile: (id: string, data: { skills?: string[]; currentTitle?: string; location?: string; linkedinUrl?: string; experienceYears?: number }) =>
+        api.put(`/candidates/${id}/profile`, data),
 };
 
 // Interviews API
@@ -144,6 +169,33 @@ export const publicApi = {
 };
 
 export const assessmentApi = {
-    getQuestions: () => api.get('/assessment/questions'),
-    submit: (answers: Record<string, number>) => api.post('/assessment/submit', { answers }),
+    // Config
+    getConfig: (jobId: string) => api.get(`/assessment/config/${jobId}`),
+    updateConfig: (jobId: string, data: any) => api.put(`/assessment/config/${jobId}`, data),
+
+    // Assessment management
+    start: (candidateId: string) => api.post(`/assessment/start/${candidateId}`),
+    get: (id: string) => api.get(`/assessment/${id}`),
+    getByCandidate: (candidateId: string) => api.get(`/assessment/candidate/${candidateId}`),
+    getAll: () => api.get('/assessment/all'),
+    getJobResults: (jobId: string) => api.get(`/assessment/job/${jobId}/results`),
+
+    // Round 1
+    submitRound1: (id: string, answers: Record<string, number>) =>
+        api.post(`/assessment/${id}/round1/submit`, { answers }),
+
+    // Round 2
+    startRound2: (id: string) => api.post(`/assessment/${id}/round2/start`),
+    submitRound2: (id: string, answers: Record<string, number>) =>
+        api.post(`/assessment/${id}/round2/submit`, { answers }),
+
+    // Round 3
+    updateRound3: (id: string, data: any) => api.put(`/assessment/${id}/round3`, data),
+
+    // Admin actions
+    override: (id: string, round: 'round1' | 'round2') =>
+        api.put(`/assessment/${id}/override`, { round }),
+    finalDecision: (id: string, decision: 'HIRED' | 'REJECTED') =>
+        api.put(`/assessment/${id}/decision`, { decision }),
 };
+

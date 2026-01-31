@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Users, Search, Building2, ChevronLeft, ChevronRight, Mail, Calendar } from 'lucide-react';
+import { Users, Search, Building2, ChevronLeft, ChevronRight, Mail, Calendar, MoreHorizontal, Power, Trash2, Edit } from 'lucide-react';
 
 interface User {
     _id: string;
@@ -24,6 +24,7 @@ export default function AllUsersPage() {
     const [search, setSearch] = useState('');
     const [roleFilter, setRoleFilter] = useState('');
     const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, pages: 0 });
+    const [actionLoading, setActionLoading] = useState<string | null>(null);
 
     const fetchUsers = async () => {
         try {
@@ -35,7 +36,7 @@ export default function AllUsersPage() {
             if (search) params.set('search', search);
             if (roleFilter) params.set('role', roleFilter);
 
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/super-admin/users?${params}`, {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/users?${params}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             const data = await res.json();
@@ -56,6 +57,44 @@ export default function AllUsersPage() {
         e.preventDefault();
         setPagination({ ...pagination, page: 1 });
         fetchUsers();
+    };
+
+    const toggleUserStatus = async (userId: string) => {
+        setActionLoading(userId);
+        try {
+            const token = localStorage.getItem('superAdminToken');
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/users/${userId}/toggle-status`, {
+                method: 'PATCH',
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (res.ok) {
+                setUsers(users.map(u => u._id === userId ? { ...u, isActive: !u.isActive } : u));
+            }
+        } catch (error) {
+            console.error('Toggle status error:', error);
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+    const deleteUser = async (userId: string, userName: string) => {
+        if (!confirm(`Are you sure you want to delete user "${userName}"? This action cannot be undone.`)) return;
+
+        setActionLoading(userId);
+        try {
+            const token = localStorage.getItem('superAdminToken');
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/users/${userId}`, {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (res.ok) {
+                setUsers(users.filter(u => u._id !== userId));
+            }
+        } catch (error) {
+            console.error('Delete user error:', error);
+        } finally {
+            setActionLoading(null);
+        }
     };
 
     const roleColors: Record<string, string> = {
@@ -123,12 +162,13 @@ export default function AllUsersPage() {
                             <th className="text-left p-5 text-[9px] font-black uppercase tracking-[0.2em] opacity-40">Company</th>
                             <th className="text-left p-5 text-[9px] font-black uppercase tracking-[0.2em] opacity-40">Last Login</th>
                             <th className="text-center p-5 text-[9px] font-black uppercase tracking-[0.2em] opacity-40">Status</th>
+                            <th className="text-center p-5 text-[9px] font-black uppercase tracking-[0.2em] opacity-40">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {users.length === 0 ? (
                             <tr>
-                                <td colSpan={5} className="p-12 text-center opacity-30 font-black uppercase text-[10px] tracking-widest italic">
+                                <td colSpan={6} className="p-12 text-center opacity-30 font-black uppercase text-[10px] tracking-widest italic">
                                     No users found
                                 </td>
                             </tr>
@@ -183,6 +223,33 @@ export default function AllUsersPage() {
                                             }`}>
                                             {user.isActive ? 'Active' : 'Inactive'}
                                         </span>
+                                    </td>
+                                    <td className="p-5">
+                                        <div className="flex items-center justify-center gap-2">
+                                            <Link
+                                                href={`/super-admin/users/${user._id}`}
+                                                title="Edit User"
+                                                className="p-2 rounded-lg bg-blue-600/10 text-blue-600 hover:bg-blue-600/20 transition-all"
+                                            >
+                                                <Edit className="w-4 h-4" />
+                                            </Link>
+                                            <button
+                                                onClick={() => toggleUserStatus(user._id)}
+                                                disabled={actionLoading === user._id}
+                                                title={user.isActive ? 'Deactivate' : 'Activate'}
+                                                className={`p-2 rounded-lg transition-all ${user.isActive ? 'bg-orange-600/10 text-orange-600 hover:bg-orange-600/20' : 'bg-green-600/10 text-green-600 hover:bg-green-600/20'} disabled:opacity-50`}
+                                            >
+                                                <Power className="w-4 h-4" />
+                                            </button>
+                                            <button
+                                                onClick={() => deleteUser(user._id, user.name)}
+                                                disabled={actionLoading === user._id}
+                                                title="Delete User"
+                                                className="p-2 rounded-lg bg-red-600/10 text-red-600 hover:bg-red-600/20 transition-all disabled:opacity-50"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))

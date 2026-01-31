@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Shield, LayoutDashboard, Building2, Users, Settings, LogOut, Menu, X, BarChart2, Moon, Sun } from 'lucide-react';
+import { Shield, LayoutDashboard, Building2, Users, Settings, LogOut, Menu, X, BarChart2, Moon, Sun, Bot } from 'lucide-react';
 
 interface User {
     _id: string;
@@ -67,6 +67,7 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
         { href: '/super-admin/companies', icon: Building2, label: 'Organizations' },
         { href: '/super-admin/users', icon: Users, label: 'All Users' },
         { href: '/super-admin/analytics', icon: BarChart2, label: 'Platform Analytics' },
+        { href: '/super-admin/ai-settings', icon: Bot, label: 'AI Settings' },
         { href: '/super-admin/settings', icon: Settings, label: 'System Config' },
     ];
 

@@ -40,6 +40,8 @@ export default function CreateJobPage() {
         seniority: '',
         orgType: '',
         location: '',
+        coverImage: '',
+        notificationEmail: '',
     });
     const [generatedJob, setGeneratedJob] = useState<any>(null);
 
@@ -162,6 +164,34 @@ export default function CreateJobPage() {
                                 className="input py-4 font-bold"
                                 placeholder="e.g. Hybrid / London, UK"
                             />
+                        </div>
+
+                        <div className="md:col-span-2">
+                            <label className="input-label mb-2">
+                                Job Cover Image URL <span className="text-slate-400 text-[9px]">(Optional)</span>
+                            </label>
+                            <input
+                                type="url"
+                                value={formData.coverImage}
+                                onChange={(e) => setFormData({ ...formData, coverImage: e.target.value })}
+                                className="input py-4 font-bold"
+                                placeholder="e.g. https://example.com/job-banner.jpg"
+                            />
+                            <p className="text-[10px] opacity-40 mt-2">Add an image URL to display with your job posting</p>
+                        </div>
+
+                        <div className="md:col-span-2">
+                            <label className="input-label mb-2">
+                                Notification Email <span className="text-slate-400 text-[9px]">(Optional)</span>
+                            </label>
+                            <input
+                                type="email"
+                                value={formData.notificationEmail}
+                                onChange={(e) => setFormData({ ...formData, notificationEmail: e.target.value })}
+                                className="input py-4 font-bold"
+                                placeholder="e.g. hr@yourcompany.com"
+                            />
+                            <p className="text-[10px] opacity-40 mt-2">Receive email notifications when candidates apply for this job</p>
                         </div>
                     </div>
 

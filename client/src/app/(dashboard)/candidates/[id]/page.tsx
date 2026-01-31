@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { candidatesApi } from '@/lib/api';
+import { candidatesApi, assessmentApi } from '@/lib/api';
 import { Candidate } from '@/types';
 import {
     ChevronLeft,
@@ -12,7 +12,10 @@ import {
     Clock,
     ShieldAlert,
     BrainCircuit,
-    MessageSquareQuote
+    MessageSquareQuote,
+    ClipboardCheck,
+    XCircle,
+    Trophy
 } from 'lucide-react';
 
 export default function CandidateDetailPage() {
@@ -20,20 +23,47 @@ export default function CandidateDetailPage() {
     const router = useRouter();
     const [candidate, setCandidate] = useState<any | null>(null);
     const [loading, setLoading] = useState(true);
+    const [assessmentData, setAssessmentData] = useState<any | null>(null);
+    const [startingAssessment, setStartingAssessment] = useState(false);
 
     useEffect(() => {
-        const fetchCandidate = async () => {
+        const fetchData = async () => {
             try {
-                const res = await candidatesApi.get(params.id as string);
-                setCandidate(res.data.candidate);
+                const [candRes, assessRes] = await Promise.allSettled([
+                    candidatesApi.get(params.id as string),
+                    assessmentApi.getByCandidate(params.id as string)
+                ]);
+
+                if (candRes.status === 'fulfilled') {
+                    setCandidate(candRes.value.data.candidate);
+                }
+
+                if (assessRes.status === 'fulfilled') {
+                    setAssessmentData(assessRes.value.data.assessment);
+                }
             } catch (error) {
-                console.error('Failed to fetch candidate:', error);
+                console.error('Failed to fetch data:', error);
             } finally {
                 setLoading(false);
             }
         };
-        fetchCandidate();
+        fetchData();
     }, [params.id]);
+
+    const handleStartAssessment = async () => {
+        try {
+            setStartingAssessment(true);
+            await assessmentApi.start(params.id as string);
+            // Refresh data then redirect
+            const res = await assessmentApi.getByCandidate(params.id as string);
+            setAssessmentData(res.data.assessment);
+            router.push(`/candidates/${params.id}/assessment`);
+        } catch (error) {
+            console.error('Failed to start assessment:', error);
+        } finally {
+            setStartingAssessment(false);
+        }
+    };
 
     if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div></div>;
     if (!candidate) return <div className="text-center py-12 text-slate-400">Candidate not found</div>;
@@ -90,39 +120,167 @@ export default function CandidateDetailPage() {
                         </div>
                     </div>
 
-                    {/* Technical Assessment Card */}
+                    {/* Assessment Status Card */}
                     <div className="card shadow-2xl p-8 relative overflow-hidden bg-slate-500/[0.02] border-none">
                         <div className="absolute top-0 right-0 p-4 opacity-5">
-                            <CheckCircle className="w-12 h-12" />
+                            <ClipboardCheck className="w-12 h-12" />
                         </div>
                         <h3 className="text-[10px] font-black uppercase tracking-[0.2em] mb-8 opacity-30 flex items-center gap-2">
-                            VETTING PROTOCOL
+                            ASSESSMENT PROTOCOL
                         </h3>
-                        {candidate.assessmentScore !== undefined ? (
-                            <div className="space-y-8">
-                                <div className="flex justify-between items-end">
-                                    <span className="text-5xl font-black tracking-tighter" style={{ color: 'var(--text)' }}>{candidate.assessmentScore}%</span>
-                                    <span className={`text-[9px] font-black px-2 py-1 rounded uppercase tracking-widest ${candidate.assessmentScore >= 70 ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
-                                        {candidate.assessmentScore >= 70 ? 'PASS' : 'FAIL'}
-                                    </span>
+
+                        {assessmentData ? (
+                            <div className="space-y-6">
+                                {/* Round 1 */}
+                                <div className={`p-4 rounded-xl border-2 ${assessmentData.round1.passed || assessmentData.overrideRound1
+                                    ? 'border-green-500/20 bg-green-500/5'
+                                    : assessmentData.round1.completedAt
+                                        ? 'border-red-500/20 bg-red-500/5'
+                                        : 'border-blue-500/20 bg-blue-500/5'
+                                    }`}>
+                                    <div className="flex justify-between items-center mb-2">
+                                        <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Round 1 (Easy)</span>
+                                        {assessmentData.round1.completedAt && (
+                                            <span className={`text-[9px] font-black uppercase ${assessmentData.round1.passed || assessmentData.overrideRound1 ? 'text-green-600' : 'text-red-600'
+                                                }`}>
+                                                {assessmentData.round1.percentage}% {assessmentData.overrideRound1 && '(OVERRIDE)'}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {!assessmentData.round1.completedAt ? (
+                                        <button
+                                            onClick={() => router.push(`/candidates/${candidate._id}/assessment`)}
+                                            className="w-full py-2 bg-blue-600 text-white rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-blue-700 transition-colors"
+                                        >
+                                            Start Round 1
+                                        </button>
+                                    ) : (
+                                        <div className="flex items-center gap-2">
+                                            {assessmentData.round1.passed || assessmentData.overrideRound1 ? (
+                                                <div className="flex items-center gap-1 text-green-600">
+                                                    <CheckCircle className="w-4 h-4" />
+                                                    <span className="text-[10px] font-black">PASSED</span>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center gap-1 text-red-600">
+                                                    <XCircle className="w-4 h-4" />
+                                                    <span className="text-[10px] font-black">FAILED</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-6 pt-6 border-t border-slate-500/5">
-                                    <div className="space-y-1">
-                                        <p className="text-[8px] font-black opacity-20 uppercase tracking-widest">DURATION</p>
-                                        <p className="text-xs font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>{Math.floor(assessment?.timeTaken / 60)}m {assessment?.timeTaken % 60}s</p>
+                                {/* Round 2 */}
+                                <div className={`p-4 rounded-xl border-2 ${assessmentData.round2.passed || assessmentData.overrideRound2
+                                    ? 'border-green-500/20 bg-green-500/5'
+                                    : assessmentData.round2.completedAt
+                                        ? 'border-red-500/20 bg-red-500/5'
+                                        : (assessmentData.round1.passed || assessmentData.overrideRound1)
+                                            ? 'border-indigo-500/20 bg-indigo-500/5'
+                                            : 'border-slate-500/10 bg-slate-500/5 opacity-50'
+                                    }`}>
+                                    <div className="flex justify-between items-center mb-2">
+                                        <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Round 2 (Hard)</span>
+                                        {assessmentData.round2.completedAt && (
+                                            <span className={`text-[9px] font-black uppercase ${assessmentData.round2.passed || assessmentData.overrideRound2 ? 'text-green-600' : 'text-red-600'
+                                                }`}>
+                                                {assessmentData.round2.percentage}% {assessmentData.overrideRound2 && '(OVERRIDE)'}
+                                            </span>
+                                        )}
                                     </div>
-                                    <div className="space-y-1">
-                                        <p className="text-[8px] font-black opacity-20 uppercase tracking-widest">INTEGRITY</p>
-                                        <p className={`text-xs font-black uppercase tracking-tight ${assessment?.tabSwitches > 0 ? 'text-red-500' : 'text-green-500'}`}>
-                                            {assessment?.tabSwitches > 0 ? `${assessment.tabSwitches} SENSE` : 'CLEAN'}
-                                        </p>
+                                    {(assessmentData.round1.passed || assessmentData.overrideRound1) && !assessmentData.round2.completedAt ? (
+                                        <button
+                                            onClick={() => router.push(`/candidates/${candidate._id}/assessment`)}
+                                            className="w-full py-2 bg-indigo-600 text-white rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-indigo-700 transition-colors"
+                                        >
+                                            Start Round 2
+                                        </button>
+                                    ) : assessmentData.round2.completedAt ? (
+                                        <div className="flex items-center gap-2">
+                                            {assessmentData.round2.passed || assessmentData.overrideRound2 ? (
+                                                <div className="flex items-center gap-1 text-green-600">
+                                                    <CheckCircle className="w-4 h-4" />
+                                                    <span className="text-[10px] font-black">PASSED</span>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center gap-1 text-red-600">
+                                                    <XCircle className="w-4 h-4" />
+                                                    <span className="text-[10px] font-black">FAILED</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <span className="text-[9px] font-black uppercase tracking-widest opacity-30 flex items-center gap-1">
+                                            <ShieldAlert className="w-3 h-3" /> Locked
+                                        </span>
+                                    )}
+                                </div>
+
+                                {/* Round 3 */}
+                                <div className={`p-4 rounded-xl border-2 ${assessmentData.round3.passed
+                                    ? 'border-green-500/20 bg-green-500/5'
+                                    : assessmentData.round3.completedAt
+                                        ? 'border-red-500/20 bg-red-500/5'
+                                        : (assessmentData.round2.passed || assessmentData.overrideRound2)
+                                            ? 'border-purple-500/20 bg-purple-500/5'
+                                            : 'border-slate-500/10 bg-slate-500/5 opacity-50'
+                                    }`}>
+                                    <div className="flex justify-between items-center mb-2">
+                                        <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Round 3 (Interview)</span>
                                     </div>
+                                    {(assessmentData.round2.passed || assessmentData.overrideRound2) && !assessmentData.round3.completedAt ? (
+                                        assessmentData.round3.scheduledAt ? (
+                                            <div className="text-center">
+                                                <p className="text-[9px] font-black uppercase text-purple-600 mb-2">
+                                                    Scheduled: {new Date(assessmentData.round3.scheduledAt).toLocaleDateString()}
+                                                </p>
+                                                <button
+                                                    onClick={() => router.push(`/assessments`)}
+                                                    className="w-full py-1 bg-purple-600/10 text-purple-600 rounded text-[8px] font-black uppercase tracking-widest hover:bg-purple-600/20 transition-colors"
+                                                >
+                                                    Manage
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <button
+                                                onClick={() => router.push(`/assessments`)}
+                                                className="w-full py-2 bg-purple-600 text-white rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-purple-700 transition-colors"
+                                            >
+                                                Schedule Interview
+                                            </button>
+                                        )
+                                    ) : assessmentData.round3.completedAt ? (
+                                        <div className="flex items-center gap-2">
+                                            {assessmentData.round3.passed ? (
+                                                <div className="flex items-center gap-1 text-green-600">
+                                                    <Trophy className="w-4 h-4" />
+                                                    <span className="text-[10px] font-black">HIRED</span>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center gap-1 text-red-600">
+                                                    <XCircle className="w-4 h-4" />
+                                                    <span className="text-[10px] font-black">REJECTED</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <span className="text-[9px] font-black uppercase tracking-widest opacity-30 flex items-center gap-1">
+                                            <ShieldAlert className="w-3 h-3" /> Locked
+                                        </span>
+                                    )}
                                 </div>
                             </div>
                         ) : (
-                            <div className="text-center py-10 border-2 border-dashed border-slate-500/10 rounded-2xl">
-                                <p className="text-[10px] font-black opacity-30 uppercase tracking-widest italic">PROTOCOL AWAITING INITIALIZATION</p>
+                            <div className="text-center py-8">
+                                <button
+                                    onClick={handleStartAssessment}
+                                    disabled={startingAssessment}
+                                    className="px-6 py-3 bg-blue-600 text-white rounded-xl shadow-lg shadow-blue-600/20 font-black uppercase text-[10px] tracking-widest hover:scale-105 transition-transform disabled:opacity-50"
+                                >
+                                    {startingAssessment ? 'Initializing...' : 'Initialize Protocol'}
+                                </button>
+                                <p className="text-[8px] font-black opacity-30 uppercase tracking-widest mt-4">Start 3-Round Vetting Process</p>
                             </div>
                         )}
                     </div>
