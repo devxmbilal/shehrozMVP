@@ -1,6 +1,6 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
-import SystemConfig from '../../models/SystemConfig';
+import { getActiveAIProviders, AIProvider } from '../aiConfig';
 
 interface JDInput {
     role: string;
@@ -18,54 +18,6 @@ interface GeneratedJD {
         skills: string[];
         certifications: string[];
     };
-}
-
-interface AIProvider {
-    provider: 'gemini' | 'openai';
-    name: string;
-    apiKey: string;
-    model: string;
-    priority: number;
-    isActive: boolean;
-}
-
-async function getActiveAIProviders(): Promise<AIProvider[]> {
-    try {
-        const config = await SystemConfig.findOne({ key: 'main' });
-        if (!config || !config.aiProviders) {
-            // Fallback to env variables
-            const providers: AIProvider[] = [];
-            if (process.env.GEMINI_API_KEY) {
-                providers.push({
-                    provider: 'gemini',
-                    name: 'Google Gemini',
-                    apiKey: process.env.GEMINI_API_KEY,
-                    model: 'gemini-2.0-flash',
-                    priority: 1,
-                    isActive: true
-                });
-            }
-            if (process.env.OPENAI_API_KEY) {
-                providers.push({
-                    provider: 'openai',
-                    name: 'OpenAI GPT',
-                    apiKey: process.env.OPENAI_API_KEY,
-                    model: 'gpt-4',
-                    priority: 2,
-                    isActive: true
-                });
-            }
-            return providers;
-        }
-
-        // Filter active providers and sort by priority
-        return config.aiProviders
-            .filter(p => p.isActive && p.apiKey && p.apiKey.length > 10)
-            .sort((a, b) => a.priority - b.priority);
-    } catch (error) {
-        console.error('Error fetching AI providers:', error);
-        return [];
-    }
 }
 
 function buildPrompt(input: JDInput): string {
@@ -129,21 +81,62 @@ function parseResponse(response: string): GeneratedJD {
     return { description, requirements };
 }
 
+// Helper for delay
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function withRetry<T>(
+    operation: () => Promise<T>,
+    providerName: string,
+    retries = 3
+): Promise<T> {
+    for (let i = 0; i < retries; i++) {
+        try {
+            return await operation();
+        } catch (error: any) {
+            console.warn(`${providerName} attempt ${i + 1} failed:`, error.message || error);
+
+            const isRateLimit =
+                error.status === 429 ||
+                error.statusCode === 429 ||
+                error.message?.includes('429') ||
+                error.message?.includes('Too Many Requests') ||
+                error.message?.includes('quota') ||
+                error.statusText === 'Too Many Requests' ||
+                (error.errorDetails && Array.isArray(error.errorDetails) && error.errorDetails.some((d: any) => d['@type']?.includes('QuotaFailure')));
+
+            if (isRateLimit && i < retries - 1) {
+                const waitTime = Math.pow(2, i) * 2000; // 2s, 4s, 8s
+                console.warn(`⚠️ ${providerName} rate limit hit (Attempt ${i + 1}/${retries}). Retrying in ${waitTime}ms...`);
+                await delay(waitTime);
+                continue;
+            }
+            throw error;
+        }
+    }
+    throw new Error(`${providerName} failed after ${retries} retries`);
+}
+
 async function generateWithGemini(apiKey: string, model: string, prompt: string): Promise<string> {
     const genAI = new GoogleGenerativeAI(apiKey);
     const geminiModel = genAI.getGenerativeModel({ model: model || 'gemini-2.0-flash' });
-    const result = await geminiModel.generateContent(prompt);
-    return result.response.text();
+
+    return withRetry(async () => {
+        const result = await geminiModel.generateContent(prompt);
+        return result.response.text();
+    }, 'Gemini');
 }
 
 async function generateWithOpenAI(apiKey: string, model: string, prompt: string): Promise<string> {
     const openai = new OpenAI({ apiKey });
-    const completion = await openai.chat.completions.create({
-        model: model || 'gpt-4',
-        messages: [{ role: 'user', content: prompt }],
-        max_tokens: 4000,
-    });
-    return completion.choices[0]?.message?.content || '';
+
+    return withRetry(async () => {
+        const completion = await openai.chat.completions.create({
+            model: model || 'gpt-4',
+            messages: [{ role: 'user', content: prompt }],
+            max_tokens: 4000,
+        });
+        return completion.choices[0]?.message?.content || '';
+    }, 'OpenAI');
 }
 
 export async function generateJobDescription(input: JDInput): Promise<GeneratedJD> {

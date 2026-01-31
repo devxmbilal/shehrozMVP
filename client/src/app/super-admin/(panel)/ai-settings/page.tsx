@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Bot, Save, Check, Loader2, Eye, EyeOff, ArrowUp, ArrowDown, Zap } from 'lucide-react';
+import { Bot, Save, Check, Loader2, Eye, EyeOff, ArrowUp, ArrowDown, Zap, RefreshCw } from 'lucide-react';
 
 interface AIProvider {
     provider: 'gemini' | 'openai';
@@ -94,7 +94,52 @@ export default function AISettingsPage() {
         setShowApiKeys(prev => ({ ...prev, [provider]: !prev[provider] }));
     };
 
+    const [fetchingModels, setFetchingModels] = useState<Record<string, boolean>>({});
+    const [dynamicModels, setDynamicModels] = useState<Record<string, { value: string, label: string }[]>>({});
+
+    const handleFetchModels = async (provider: string, apiKey: string) => {
+        if (!apiKey) return;
+
+        setFetchingModels(prev => ({ ...prev, [provider]: true }));
+        try {
+            const token = localStorage.getItem('superAdminToken');
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/ai/models`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ provider, apiKey })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                if (data.models && Array.isArray(data.models)) {
+                    setDynamicModels(prev => ({
+                        ...prev,
+                        [provider]: data.models.map((m: any) => ({
+                            value: m.id,
+                            label: m.displayName || m.id
+                        }))
+                    }));
+                }
+            } else {
+                console.error('Failed to fetch models');
+            }
+        } catch (error) {
+            console.error('Error fetching models:', error);
+        } finally {
+            setFetchingModels(prev => ({ ...prev, [provider]: false }));
+        }
+    };
+
     const getModelOptions = (provider: string) => {
+        // Return dynamic models if available
+        if (dynamicModels[provider] && dynamicModels[provider].length > 0) {
+            return dynamicModels[provider];
+        }
+
+        // Fallback defaults
         if (provider === 'gemini') {
             return [
                 { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (Free Tier)' },
@@ -247,11 +292,22 @@ export default function AISettingsPage() {
                                         {showApiKeys[provider.provider] ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                                     </button>
                                 </div>
-                                <p className="text-[9px] opacity-30 mt-2">
-                                    {provider.provider === 'gemini'
-                                        ? 'Get your API key from https://aistudio.google.com/apikey'
-                                        : 'Get your API key from https://platform.openai.com/api-keys'}
-                                </p>
+                                <div className="mt-2 flex items-center justify-between">
+                                    <p className="text-[9px] opacity-30">
+                                        {provider.provider === 'gemini'
+                                            ? 'Get your API key from https://aistudio.google.com/apikey'
+                                            : 'Get your API key from https://platform.openai.com/api-keys'}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleFetchModels(provider.provider, provider.apiKey)}
+                                        disabled={fetchingModels[provider.provider] || !provider.apiKey}
+                                        className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                                    >
+                                        <RefreshCw className={`w-3 h-3 ${fetchingModels[provider.provider] ? 'animate-spin' : ''}`} />
+                                        Fetch Models
+                                    </button>
+                                </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-6">

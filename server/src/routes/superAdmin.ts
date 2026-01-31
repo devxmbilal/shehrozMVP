@@ -501,6 +501,36 @@ router.get('/system-config', async (req: AuthRequest, res: Response): Promise<vo
     }
 });
 
+// Get available AI models
+router.post('/ai/models', async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { provider, apiKey } = req.body;
+
+        if (!apiKey) {
+            res.status(400).json({ error: 'API Key is required' });
+            return;
+        }
+
+        if (provider === 'gemini') {
+            const { listGeminiModels } = require('../services/gemini/models');
+            const models = await listGeminiModels(apiKey);
+            res.json({ models });
+        } else {
+            // Default static list for OpenAI for now
+            res.json({
+                models: [
+                    { id: 'gpt-4o', displayName: 'GPT-4o' },
+                    { id: 'gpt-4-turbo', displayName: 'GPT-4 Turbo' },
+                    { id: 'gpt-3.5-turbo', displayName: 'GPT-3.5 Turbo' }
+                ]
+            });
+        }
+    } catch (error) {
+        console.error('Fetch AI models error:', error);
+        res.status(500).json({ error: 'Failed to fetch models' });
+    }
+});
+
 // Update system configuration
 router.put('/system-config', async (req: AuthRequest, res: Response): Promise<void> => {
     try {
