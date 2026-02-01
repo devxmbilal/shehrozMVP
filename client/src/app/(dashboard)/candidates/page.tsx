@@ -2,9 +2,9 @@
 
 import { useEffect, useState, useCallback, Suspense } from 'react';
 import Link from 'next/link';
-import { candidatesApi, jobsApi } from '@/lib/api';
+import { candidatesApi, jobsApi, assessmentApi } from '@/lib/api';
 import { Candidate, Job } from '@/types';
-import { Users, Briefcase, Star, Tag, MessageSquare, Phone, Clock, Search, Plus, X, CalendarPlus, CalendarDays, Archive } from 'lucide-react';
+import { Users, Briefcase, Star, Tag, MessageSquare, Phone, Clock, Search, Plus, X, CalendarPlus, CalendarDays, Archive, CheckSquare, Square, PlayCircle, Loader2 } from 'lucide-react';
 
 const stageColors: Record<string, string> = {
     SOURCING: 'badge-info',
@@ -23,15 +23,12 @@ const sourceColors: Record<string, string> = {
     'job-board': 'bg-purple-500/10 text-purple-600',
 };
 
-interface ExtendedCandidate extends Candidate {
-    inTalentPool?: boolean;
-    tags?: string[];
-    skills?: string[];
-    currentTitle?: string;
-    location?: string;
-    lastContactedAt?: string;
-    applicationHistory?: any[];
-    job?: { _id: string; title: string } | string;
+interface ExtendedCandidate extends Omit<Candidate, 'job'> {
+    // Fields that might be populated differently or extra
+    job?: any;
+    // Redundant but harmless to keep if they match, but better to remove if they are in base.
+    // However, keeping them as optional overrides is fine if types match.
+    // The main issue was 'job'.
 }
 
 function CandidatesContent() {
@@ -43,6 +40,10 @@ function CandidatesContent() {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTab, setActiveTab] = useState<'all' | 'talent-pool'>('all');
     const [dateFilter, setDateFilter] = useState<'' | 'new' | 'recent' | 'old'>('');
+
+    // Selection State
+    const [selectedCandidates, setSelectedCandidates] = useState<Set<string>>(new Set());
+    const [processingSelection, setProcessingSelection] = useState(false);
 
     // Upload modal state
     const [showUpload, setShowUpload] = useState(false);
@@ -215,6 +216,61 @@ function CandidatesContent() {
         return 'Unknown';
     };
 
+    const toggleSelection = (id: string) => {
+        const newSelected = new Set(selectedCandidates);
+        if (newSelected.has(id)) {
+            newSelected.delete(id);
+        } else {
+            newSelected.add(id);
+        }
+        setSelectedCandidates(newSelected);
+    };
+
+    const toggleSelectAll = () => {
+        if (selectedCandidates.size === candidates.length) {
+            setSelectedCandidates(new Set());
+        } else {
+            setSelectedCandidates(new Set(candidates.map(c => c._id)));
+        }
+    };
+
+    const handleStartAssessment = async (candidateId?: string) => {
+        const idsToProcess = candidateId ? [candidateId] : Array.from(selectedCandidates);
+        if (idsToProcess.length === 0) return;
+
+        setProcessingSelection(true);
+        try {
+            let successCount = 0;
+            for (const id of idsToProcess) {
+                try {
+                    await assessmentApi.start(id);
+                    successCount++;
+                } catch (err) {
+                    console.error(`Failed to start assessment for ${id}`, err);
+                }
+            }
+
+            if (successCount > 0) {
+                // Determine message based on count
+                const message = successCount === 1
+                    ? 'Candidate moved to Interview stage!'
+                    : `${successCount} candidates moved to Interview stage!`;
+
+                // Show simple alert for now or updated state
+                // Ideally use a toast library but local state update is key
+                alert(message);
+
+                // Clear selection and refresh
+                setSelectedCandidates(new Set());
+                fetchCandidates();
+            }
+        } catch (error) {
+            console.error('Batch processing error:', error);
+        } finally {
+            setProcessingSelection(false);
+        }
+    };
+
     const stages = ['', 'SOURCING', 'SCREENING', 'AI_INTERVIEW', 'MANUAL_INTERVIEW', 'SELECTED', 'REJECTED'];
 
     return (
@@ -305,7 +361,42 @@ function CandidatesContent() {
                         </select>
                     </div>
                 )}
+
+                {/* Bulk Actions Bar */}
+                {selectedCandidates.size > 0 && (
+                    <div className="flex-1 flex items-center gap-4 animate-fadeIn p-2 px-4 rounded-xl bg-blue-600/10 border border-blue-600/20">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-blue-600">
+                            {selectedCandidates.size} Selected
+                        </span>
+                        <div className="h-4 w-px bg-blue-600/20"></div>
+                        <button
+                            onClick={() => handleStartAssessment()}
+                            disabled={processingSelection}
+                            className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                        >
+                            {processingSelection ? <Loader2 className="w-3 h-3 animate-spin" /> : <PlayCircle className="w-3 h-3" />}
+                            Start Interview ({selectedCandidates.size})
+                        </button>
+                    </div>
+                )}
             </div>
+
+            {/* Select All Checkbox (Only if candidates exist) */}
+            {candidates.length > 0 && (
+                <div className="mb-4 flex items-center gap-3 px-1 text-slate-400">
+                    <button
+                        onClick={toggleSelectAll}
+                        className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest hover:text-blue-600 transition-colors"
+                    >
+                        {selectedCandidates.size === candidates.length ? (
+                            <CheckSquare className="w-4 h-4 text-blue-600" />
+                        ) : (
+                            <Square className="w-4 h-4" />
+                        )}
+                        Select All
+                    </button>
+                </div>
+            )}
 
             {/* Candidates Grid */}
             {loading ? (
@@ -329,9 +420,24 @@ function CandidatesContent() {
                     {candidates.map((candidate) => (
                         <div key={candidate._id} className="card shadow-xl border-none p-0 overflow-hidden hover:shadow-2xl transition-all group bg-slate-500/[0.02]">
                             {/* Card Header */}
-                            <div className="p-6 pb-4 border-b border-slate-500/5">
-                                <div className="flex items-start justify-between mb-3">
-                                    <Link href={`/candidates/${candidate._id}`} className="block flex-1">
+                            <div className="p-6 pb-4 border-b border-slate-500/5 relative">
+                                {/* Checkbox */}
+                                <button
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        toggleSelection(candidate._id);
+                                    }}
+                                    className="absolute top-6 right-6 p-1 text-slate-400 hover:text-blue-600 transition-colors z-20"
+                                >
+                                    {selectedCandidates.has(candidate._id) ? (
+                                        <CheckSquare className="w-5 h-5 text-blue-600" />
+                                    ) : (
+                                        <Square className="w-5 h-5 opacity-40 hover:opacity-100" />
+                                    )}
+                                </button>
+
+                                <div className="flex items-start justify-between mb-3 pr-8">
+                                    <Link href={`/candidates/${candidate._id}`} className="block flex-1 group-card-hover">
                                         <h3 className="font-black text-lg uppercase tracking-tight group-hover:text-blue-600 transition-colors" style={{ color: 'var(--text)' }}>
                                             {candidate.name}
                                         </h3>
@@ -339,25 +445,7 @@ function CandidatesContent() {
                                             <p className="text-xs font-bold opacity-50 mt-1">{candidate.currentTitle}</p>
                                         )}
                                     </Link>
-                                    <div className="flex items-center gap-2">
-                                        {candidate.inTalentPool ? (
-                                            <button
-                                                onClick={() => handleRemoveFromPool(candidate._id)}
-                                                className="p-2 rounded-lg bg-green-600/10 text-green-600 hover:bg-red-600/10 hover:text-red-600 transition-all"
-                                                title="Remove from Talent Pool"
-                                            >
-                                                <Star className="w-4 h-4 fill-current" />
-                                            </button>
-                                        ) : (
-                                            <button
-                                                onClick={() => handleAddToPool(candidate._id)}
-                                                className="p-2 rounded-lg bg-slate-500/5 opacity-40 hover:opacity-100 hover:bg-green-600/10 hover:text-green-600 transition-all"
-                                                title="Add to Talent Pool"
-                                            >
-                                                <Star className="w-4 h-4" />
-                                            </button>
-                                        )}
-                                    </div>
+
                                 </div>
 
                                 <p className="text-[10px] font-black opacity-30 uppercase tracking-tight">{candidate.email}</p>
@@ -420,9 +508,17 @@ function CandidatesContent() {
 
                             {/* Actions */}
                             <div className="p-4 pt-2 flex gap-2 border-t border-slate-500/5">
+                                <button
+                                    onClick={() => handleStartAssessment(candidate._id)}
+                                    disabled={processingSelection}
+                                    className="p-2.5 rounded-xl bg-blue-600/10 text-blue-600 hover:bg-blue-600 hover:text-white transition-all disabled:opacity-50"
+                                    title="Start Interview"
+                                >
+                                    {processingSelection ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlayCircle className="w-4 h-4" />}
+                                </button>
                                 <Link
                                     href={`/candidates/${candidate._id}`}
-                                    className="flex-1 p-2.5 rounded-xl bg-blue-600/5 text-blue-600 text-[9px] font-black uppercase tracking-widest text-center hover:bg-blue-600 hover:text-white transition-all"
+                                    className="flex-1 p-2.5 rounded-xl bg-slate-500/5 text-[9px] font-black uppercase tracking-widest text-center hover:bg-slate-500/10 transition-all flex items-center justify-center"
                                 >
                                     View Profile
                                 </Link>
