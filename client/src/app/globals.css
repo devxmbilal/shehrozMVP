@@ -5,11 +5,13 @@
   --primary-glow: rgba(59, 130, 246, 0.5);
   --background: #0F172A;
   --surface: rgba(30, 41, 59, 0.7);
+  --surface-light: rgba(51, 65, 85, 0.5);
   --surface-hover: rgba(51, 65, 85, 0.8);
   --surface-border: rgba(255, 255, 255, 0.1);
   --input-bg: #1E293B;
   --text: #F8FAFC;
   --text-muted: #94A3B8;
+  --text-secondary: #94A3B8;
   --card-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
   --sidebar: #1E293B;
 }
@@ -17,11 +19,13 @@
 [data-theme='light'] {
   --background: #F1F5F9;
   --surface: rgba(255, 255, 255, 0.9);
+  --surface-light: rgba(248, 250, 252, 0.6);
   --surface-hover: rgba(248, 250, 252, 1);
   --surface-border: rgba(15, 23, 42, 0.1);
   --input-bg: #FFFFFF;
   --text: #0F172A;
   --text-muted: #64748B;
+  --text-secondary: #64748B;
   --card-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.05);
   --sidebar: #FFFFFF;
 }

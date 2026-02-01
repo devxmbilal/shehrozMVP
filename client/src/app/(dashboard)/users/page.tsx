@@ -14,7 +14,9 @@ import {
     MoreVertical,
     Check,
     X,
-    Trash2
+    Trash2,
+    Edit,
+    Search
 } from 'lucide-react';
 
 const roleIcons: Record<UserRole, any> = {
@@ -35,7 +37,10 @@ export default function UsersPage() {
     const { user: currentUser } = useAuth();
     const [users, setUsers] = useState<User[]>([]);
     const [loading, setLoading] = useState(true);
+    const [search, setSearch] = useState('');
     const [showAddModal, setShowAddModal] = useState(false);
+    const [showEditModal, setShowEditModal] = useState(false);
+    const [editingUser, setEditingUser] = useState<User | null>(null);
     const [formData, setFormData] = useState({
         name: '',
         email: '',
@@ -77,6 +82,35 @@ export default function UsersPage() {
         }
     };
 
+    const handleEditUser = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editingUser) return;
+
+        setFormError('');
+        setSubmitting(true);
+
+        try {
+            const updateData: any = {
+                name: formData.name,
+                email: formData.email,
+                role: formData.role
+            };
+            if (formData.password) {
+                updateData.password = formData.password;
+            }
+
+            await usersApi.update(editingUser._id || editingUser.id, updateData);
+            setShowEditModal(false);
+            setEditingUser(null);
+            setFormData({ name: '', email: '', password: '', role: 'USER' });
+            fetchUsers();
+        } catch (error: any) {
+            setFormError(error.response?.data?.error || 'Failed to update user');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
     const handleToggleStatus = async (userId: string) => {
         try {
             await usersApi.toggleStatus(userId);
@@ -107,9 +141,15 @@ export default function UsersPage() {
 
     const canManageUser = (targetUser: User) => {
         if (currentUser?.role === 'SUPER_ADMIN') return true;
-        if (currentUser?.role === 'ADMIN' && targetUser.role !== 'SUPER_ADMIN' && targetUser.role !== 'ADMIN') return true;
+        if (currentUser?.role === 'ADMIN') return true; // ADMIN can manage all users in their company
         return false;
     };
+
+    // Filter users based on search
+    const filteredUsers = users.filter(user =>
+        user.name.toLowerCase().includes(search.toLowerCase()) ||
+        user.email.toLowerCase().includes(search.toLowerCase())
+    );
 
     if (loading) {
         return (
@@ -139,6 +179,21 @@ export default function UsersPage() {
                 </button>
             </div>
 
+            {/* Search Bar */}
+            <div className="mb-6">
+                <div className="relative max-w-md">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 opacity-40" />
+                    <input
+                        type="text"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search by name or email..."
+                        className="input pl-12 py-4 w-full"
+                        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--surface-border)', color: 'var(--text)' }}
+                    />
+                </div>
+            </div>
+
             {/* Users Table */}
             <div className="card shadow-2xl overflow-hidden border-none p-0 bg-slate-500/[0.02]">
                 <table className="w-full border-collapse">
@@ -152,7 +207,7 @@ export default function UsersPage() {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-500/5">
-                        {users.map((user) => {
+                        {filteredUsers.map((user) => {
                             const RoleIcon = roleIcons[user.role];
                             const isCurrentUser = user._id === currentUser?.id || user.id === currentUser?.id;
                             return (
@@ -181,7 +236,7 @@ export default function UsersPage() {
                                             >
                                                 {currentUser?.role === 'SUPER_ADMIN' && <option value="ADMIN">ADMINISTRATOR</option>}
                                                 <option value="HR">RECRUITER / HR</option>
-                                                <option value="USER">GUEST / USER</option>
+                                                <option value="USER">CANDIDATE</option>
                                             </select>
                                         ) : (
                                             <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-black border uppercase tracking-widest ${roleColors[user.role]}`}>
@@ -217,6 +272,22 @@ export default function UsersPage() {
                                                     title={user.isActive !== false ? 'Restrict Access' : 'Restore Access'}
                                                 >
                                                     {user.isActive !== false ? <X className="w-4 h-4" /> : <Check className="w-4 h-4" />}
+                                                </button>
+                                                <button
+                                                    onClick={() => {
+                                                        setEditingUser(user);
+                                                        setFormData({
+                                                            name: user.name,
+                                                            email: user.email,
+                                                            password: '',
+                                                            role: user.role
+                                                        });
+                                                        setShowEditModal(true);
+                                                    }}
+                                                    className="p-2.5 rounded-xl hover:bg-blue-500/10 text-blue-500 hover:border-blue-500/20 transition-all border border-transparent"
+                                                    title="Edit User"
+                                                >
+                                                    <Edit className="w-4 h-4" />
                                                 </button>
                                                 {currentUser?.role === 'SUPER_ADMIN' && (
                                                     <button
@@ -291,7 +362,7 @@ export default function UsersPage() {
                                 >
                                     {currentUser?.role === 'SUPER_ADMIN' && <option value="ADMIN">ADMINISTRATOR</option>}
                                     <option value="HR">RECRUITER / HR</option>
-                                    <option value="USER">GUEST / USER</option>
+                                    <option value="USER">CANDIDATE</option>
                                 </select>
                             </div>
                             {formError && (
@@ -313,6 +384,93 @@ export default function UsersPage() {
                                     className="btn btn-primary flex-1 py-4 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-blue-600/20"
                                 >
                                     {submitting ? 'Encrypting...' : 'Provision Access'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Edit User Modal */}
+            {showEditModal && editingUser && (
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md flex items-center justify-center z-50 p-4">
+                    <div className="bg-slate-800 border-none rounded-3xl p-10 w-full max-w-md shadow-2xl relative overflow-hidden"
+                        style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}>
+                        <div className="absolute top-0 left-0 w-full h-1.5 bg-blue-600 drop-shadow-[0_0_10px_rgba(59,130,246,0.5)]"></div>
+
+                        <h2 className="text-3xl font-black mb-2 uppercase tracking-tight" style={{ color: 'var(--text)' }}>Edit User</h2>
+                        <p className="opacity-40 text-[10px] font-black uppercase tracking-widest mb-10 italic">Update user details and permissions</p>
+
+                        <form onSubmit={handleEditUser} className="space-y-6">
+                            <div className="space-y-2">
+                                <label className="input-label ml-1">Full Legal Name</label>
+                                <input
+                                    type="text"
+                                    value={formData.name}
+                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                    className="input font-bold py-4 border-none shadow-inner"
+                                    placeholder="e.g. Johnathan Doe"
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="input-label ml-1">Workspace Email</label>
+                                <input
+                                    type="email"
+                                    value={formData.email}
+                                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                    className="input font-bold py-4 border-none shadow-inner"
+                                    placeholder="john@organization.com"
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="input-label ml-1">New Password (Leave blank to keep current)</label>
+                                <input
+                                    type="password"
+                                    value={formData.password}
+                                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                    className="input font-bold py-4 border-none shadow-inner"
+                                    placeholder="••••••••"
+                                    minLength={6}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="input-label ml-1">Permission Tier</label>
+                                <select
+                                    value={formData.role}
+                                    onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
+                                    className="input font-bold py-4 border-none shadow-inner cursor-pointer"
+                                >
+                                    {currentUser?.role === 'SUPER_ADMIN' && <option value="ADMIN">ADMINISTRATOR</option>}
+                                    <option value="HR">RECRUITER / HR</option>
+                                    <option value="USER">CANDIDATE</option>
+                                </select>
+                            </div>
+                            {formError && (
+                                <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-[10px] font-black uppercase tracking-widest animate-shake">
+                                    {formError}
+                                </div>
+                            )}
+                            <div className="flex gap-4 pt-6">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowEditModal(false);
+                                        setEditingUser(null);
+                                        setFormData({ name: '', email: '', password: '', role: 'USER' });
+                                        setFormError('');
+                                    }}
+                                    className="btn btn-secondary flex-1 py-4 font-black uppercase text-[10px] tracking-widest"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={submitting}
+                                    className="btn btn-primary flex-1 py-4 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-blue-600/20"
+                                >
+                                    {submitting ? 'Updating...' : 'Update User'}
                                 </button>
                             </div>
                         </form>

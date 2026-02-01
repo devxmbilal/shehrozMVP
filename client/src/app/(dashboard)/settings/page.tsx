@@ -162,13 +162,14 @@ export default function SettingsPage() {
                             <button
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id)}
-                                className={`w-full p-4 rounded-xl flex items-center gap-4 transition-all group relative overflow-hidden ${isActive
-                                        ? 'bg-zinc-900 text-white shadow-lg shadow-zinc-900/10'
-                                        : 'hover:bg-zinc-100 text-zinc-500 hover:text-zinc-900'
-                                    }`}
+                                className="w-full p-4 rounded-xl flex items-center gap-4 transition-all group relative overflow-hidden"
+                                style={{
+                                    backgroundColor: isActive ? 'var(--primary)' : 'transparent',
+                                    color: isActive ? 'white' : 'var(--text-secondary)'
+                                }}
                             >
-                                <div className={`p-2 rounded-lg transition-colors ${isActive ? 'bg-white/10' : 'bg-zinc-200/50 group-hover:bg-white'}`}>
-                                    <tab.icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-zinc-500 group-hover:text-zinc-900'}`} />
+                                <div className="p-2 rounded-lg transition-colors" style={{ backgroundColor: isActive ? 'rgba(255,255,255,0.1)' : 'var(--surface)' }}>
+                                    <tab.icon className="w-4 h-4" style={{ color: isActive ? 'white' : 'var(--text-secondary)' }} />
                                 </div>
                                 <div className="text-left flex-1">
                                     <p className={`text-[11px] font-black uppercase tracking-widest ${isActive ? 'opacity-100' : 'opacity-70'}`}>
@@ -186,14 +187,14 @@ export default function SettingsPage() {
             </div>
 
             {/* Main Content */}
-            <div className="flex-1 bg-white dark:bg-zinc-900/50 backdrop-blur-sm rounded-[2rem] border border-zinc-200 dark:border-zinc-800 shadow-2xl shadow-zinc-200/50 dark:shadow-black/20 overflow-hidden flex flex-col relative text-zinc-900 dark:text-zinc-100">
+            <div className="flex-1 backdrop-blur-sm rounded-[2rem] border shadow-2xl overflow-hidden flex flex-col relative" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--surface-border)', color: 'var(--text)' }}>
 
                 {/* Status Messages */}
                 {(message || error) && (
                     <div className="absolute top-6 right-6 z-50 animate-shake">
                         <div className={`px-6 py-3 rounded-lg flex items-center gap-3 shadow-xl backdrop-blur-md border ${message
-                                ? 'bg-emerald-50 border-emerald-100 text-emerald-600'
-                                : 'bg-rose-50 border-rose-100 text-rose-600'
+                            ? 'bg-emerald-50 border-emerald-100 text-emerald-600'
+                            : 'bg-rose-50 border-rose-100 text-rose-600'
                             }`}>
                             {message ? <Check className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
                             <span className="text-[10px] font-black uppercase tracking-widest">
@@ -228,20 +229,20 @@ export default function SettingsPage() {
                             <div className="grid grid-cols-2 gap-6">
                                 <div className="space-y-2">
                                     <label className="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Operator Name</label>
-                                    <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-100 font-bold text-zinc-700">
+                                    <div className="p-4 rounded-xl font-bold" style={{ backgroundColor: 'var(--surface)', borderWidth: '1px', borderColor: 'var(--surface-border)', color: 'var(--text)' }}>
                                         {user?.name}
                                     </div>
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Access Protocol</label>
-                                    <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-100 font-bold text-zinc-700 flex items-center gap-2">
+                                    <div className="p-4 rounded-xl font-bold flex items-center gap-2" style={{ backgroundColor: 'var(--surface)', borderWidth: '1px', borderColor: 'var(--surface-border)', color: 'var(--text)' }}>
                                         <Shield className="w-4 h-4 text-zinc-400" />
                                         {user?.role}
                                     </div>
                                 </div>
                                 <div className="col-span-2 space-y-2">
                                     <label className="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Authentication Email</label>
-                                    <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-100 font-bold text-zinc-700">
+                                    <div className="p-4 rounded-xl font-bold" style={{ backgroundColor: 'var(--surface)', borderWidth: '1px', borderColor: 'var(--surface-border)', color: 'var(--text)' }}>
                                         {user?.email}
                                     </div>
                                 </div>
@@ -253,8 +254,8 @@ export default function SettingsPage() {
                     {activeTab === 'branding' && isAdmin && (
                         <div className="space-y-10 animate-fadeIn max-w-3xl">
                             {/* Logo Section */}
-                            <div className="flex gap-8 items-start p-8 rounded-2xl bg-zinc-50/50 border border-zinc-100">
-                                <div className="w-28 h-28 rounded-xl bg-white border border-zinc-200 flex items-center justify-center p-4 shadow-sm shrink-0 group relative overflow-hidden">
+                            <div className="flex gap-8 items-start p-8 rounded-2xl border" style={{ backgroundColor: 'var(--surface-light)', borderColor: 'var(--surface-border)' }}>
+                                <div className="w-28 h-28 rounded-xl border flex items-center justify-center p-4 shadow-sm shrink-0 group relative overflow-hidden" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--surface-border)' }}>
                                     {user?.company?.logo ? (
                                         <img src={user.company.logo} alt="Logo" className="w-full h-full object-contain" />
                                     ) : (
@@ -302,7 +303,7 @@ export default function SettingsPage() {
                             <div className="grid grid-cols-2 gap-8">
                                 <div className="space-y-3">
                                     <label className="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Primary Color DNA</label>
-                                    <div className="flex items-center gap-4 group bg-white p-2 pr-4 rounded-xl border border-zinc-200 shadow-sm">
+                                    <div className="flex items-center gap-4 group p-2 pr-4 rounded-xl shadow-sm" style={{ backgroundColor: 'var(--surface)', borderWidth: '1px', borderColor: 'var(--surface-border)' }}>
                                         <div className="w-12 h-12 rounded-lg relative overflow-hidden cursor-pointer ring-1 ring-zinc-100">
                                             <input
                                                 type="color"
@@ -321,7 +322,7 @@ export default function SettingsPage() {
                                 </div>
                                 <div className="space-y-3">
                                     <label className="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Accent Frequency</label>
-                                    <div className="flex items-center gap-4 group bg-white p-2 pr-4 rounded-xl border border-zinc-200 shadow-sm">
+                                    <div className="flex items-center gap-4 group p-2 pr-4 rounded-xl shadow-sm" style={{ backgroundColor: 'var(--surface)', borderWidth: '1px', borderColor: 'var(--surface-border)' }}>
                                         <div className="w-12 h-12 rounded-lg relative overflow-hidden cursor-pointer ring-1 ring-zinc-100">
                                             <input
                                                 type="color"
@@ -356,7 +357,7 @@ export default function SettingsPage() {
                     {/* EMAIL INTEGRATION TAB */}
                     {activeTab === 'email' && isAdmin && (
                         <div className="space-y-10 animate-fadeIn h-full flex flex-col max-w-3xl">
-                            <div className="p-8 rounded-2xl bg-zinc-50 border border-zinc-100">
+                            <div className="p-8 rounded-2xl border" style={{ backgroundColor: 'var(--surface-light)', borderColor: 'var(--surface-border)' }}>
                                 <div className="grid grid-cols-2 gap-x-8 gap-y-8">
                                     <div className="col-span-2 space-y-3">
                                         <label className="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1 flex items-center justify-between">
@@ -367,8 +368,8 @@ export default function SettingsPage() {
                                             type="email"
                                             value={emailSettings.email}
                                             onChange={(e) => setEmailSettings({ ...emailSettings, email: e.target.value })}
-                                            className={`w-full p-4 rounded-xl bg-white border font-bold text-zinc-800 shadow-sm transition-all outline-none ${!emailSettings.email && error ? 'border-rose-300 ring-2 ring-rose-500/5' : 'border-zinc-200 focus:border-zinc-400 focus:ring-4 focus:ring-zinc-500/5'
-                                                }`}
+                                            className="w-full p-4 rounded-xl border font-bold shadow-sm transition-all outline-none"
+                                            style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', borderColor: !emailSettings.email && error ? '#fca5a5' : 'var(--surface-border)' }}
                                             placeholder="recruitment@company.com"
                                         />
                                         <p className="text-[10px] text-zinc-400 px-2 font-medium">
@@ -388,8 +389,8 @@ export default function SettingsPage() {
                                                 type={showPassword ? "text" : "password"}
                                                 value={emailSettings.appPassword}
                                                 onChange={(e) => setEmailSettings({ ...emailSettings, appPassword: e.target.value })}
-                                                className={`w-full p-4 rounded-xl bg-white border font-bold text-zinc-800 shadow-sm transition-all outline-none pr-12 ${!emailSettings.hasPassword && !emailSettings.appPassword && error ? 'border-rose-300 ring-2 ring-rose-500/5' : 'border-zinc-200 focus:border-zinc-400 focus:ring-4 focus:ring-zinc-500/5'
-                                                    }`}
+                                                className="w-full p-4 rounded-xl border font-bold shadow-sm transition-all outline-none pr-12"
+                                                style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', borderColor: !emailSettings.hasPassword && !emailSettings.appPassword && error ? '#fca5a5' : 'var(--surface-border)' }}
                                                 placeholder={emailSettings.hasPassword ? "••••••••••••••••" : "Enter 16-digit App Password"}
                                             />
                                             <button
@@ -412,7 +413,8 @@ export default function SettingsPage() {
                                             <select
                                                 value={emailSettings.targetJobId || ''}
                                                 onChange={(e) => setEmailSettings({ ...emailSettings, targetJobId: e.target.value || null })}
-                                                className="w-full p-4 rounded-xl bg-white border border-zinc-200 font-bold text-zinc-800 shadow-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/5 outline-none appearance-none"
+                                                className="w-full p-4 rounded-xl border font-bold shadow-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/5 outline-none appearance-none"
+                                                style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', borderColor: 'var(--surface-border)' }}
                                             >
                                                 <option value="">Auto-Detect via AI (Default)</option>
                                                 {activeJobs.map(job => (
@@ -440,7 +442,8 @@ export default function SettingsPage() {
                                                 max={60}
                                                 value={emailSettings.pollingInterval}
                                                 onChange={(e) => setEmailSettings({ ...emailSettings, pollingInterval: parseInt(e.target.value) || 5 })}
-                                                className="w-full p-4 rounded-xl bg-white border border-zinc-200 font-black text-lg text-zinc-800 shadow-sm focus:border-zinc-400 focus:ring-4 focus:ring-zinc-500/5 outline-none"
+                                                className="w-full p-4 rounded-xl border font-black text-lg shadow-sm focus:border-zinc-400 focus:ring-4 focus:ring-zinc-500/5 outline-none"
+                                                style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', borderColor: 'var(--surface-border)' }}
                                             />
                                             <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[10px] font-black text-zinc-300 pointer-events-none tracking-wider">MINUTES</span>
                                         </div>
@@ -455,7 +458,8 @@ export default function SettingsPage() {
                                                 max={100}
                                                 value={emailSettings.autoAddThreshold}
                                                 onChange={(e) => setEmailSettings({ ...emailSettings, autoAddThreshold: parseInt(e.target.value) || 70 })}
-                                                className="w-full p-4 rounded-xl bg-white border border-zinc-200 font-black text-lg text-zinc-800 shadow-sm focus:border-zinc-400 focus:ring-4 focus:ring-zinc-500/5 outline-none"
+                                                className="w-full p-4 rounded-xl border font-black text-lg shadow-sm focus:border-zinc-400 focus:ring-4 focus:ring-zinc-500/5 outline-none"
+                                                style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', borderColor: 'var(--surface-border)' }}
                                             />
                                             <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[10px] font-black text-zinc-300 pointer-events-none tracking-wider">% MATCH</span>
                                         </div>
@@ -479,7 +483,7 @@ export default function SettingsPage() {
                     {/* SECURITY TAB */}
                     {activeTab === 'security' && (
                         <div className="h-full flex flex-col justify-center items-center animate-fadeIn text-center space-y-8 p-10 bg-rose-50/30 rounded-2xl border border-rose-100/50 dashed border-2">
-                            <div className="w-20 h-20 rounded-full bg-white flex items-center justify-center text-rose-500 mb-2 shadow-xl shadow-rose-500/10 ring-1 ring-rose-100">
+                            <div className="w-20 h-20 rounded-full flex items-center justify-center text-rose-500 mb-2 shadow-xl shadow-rose-500/10 ring-1 ring-rose-100" style={{ backgroundColor: 'var(--surface)' }}>
                                 <LogOut className="w-8 h-8 ml-1" />
                             </div>
                             <div>

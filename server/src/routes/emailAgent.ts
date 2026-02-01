@@ -88,6 +88,7 @@ router.get('/config', async (req: AuthRequest, res: Response): Promise<void> => 
                 isActive: config.isActive,
                 pollingInterval: config.pollingInterval,
                 autoAddThreshold: config.autoAddThreshold,
+                targetJobIds: config.targetJobIds || (config.targetJobId ? [config.targetJobId] : []),
                 lastProcessedAt: config.lastProcessedAt,
                 totalProcessed: config.totalProcessed,
                 totalCandidatesAdded: config.totalCandidatesAdded
@@ -123,7 +124,7 @@ router.put(
                 res.status(400).json({ error: 'Company not found' });
                 return;
             }
-            const { email, appPassword, pollingInterval, autoAddThreshold } = req.body;
+            const { email, appPassword, pollingInterval, autoAddThreshold, targetJobIds } = req.body;
 
             let config = await EmailConfig.findOne({ company: companyId });
 
@@ -136,6 +137,11 @@ router.put(
             if (pollingInterval !== undefined) config.pollingInterval = pollingInterval;
             if (autoAddThreshold !== undefined) config.autoAddThreshold = autoAddThreshold;
 
+            if (targetJobIds !== undefined) {
+                config.targetJobIds = targetJobIds;
+                config.targetJobId = targetJobIds.length > 0 ? targetJobIds[0] : null;
+            }
+
             await config.save();
 
             res.json({
@@ -144,7 +150,8 @@ router.put(
                     email: config.email,
                     hasPassword: !!config.appPassword,
                     pollingInterval: config.pollingInterval,
-                    autoAddThreshold: config.autoAddThreshold
+                    autoAddThreshold: config.autoAddThreshold,
+                    targetJobIds: config.targetJobIds
                 }
             });
         } catch (error) {
