@@ -4,6 +4,7 @@ import { EmailConfig, ProcessedEmail, Candidate, IEmailConfig, Job } from '../..
 import { parseCV, isValidCVFormat, getFileType } from './cvParser';
 import { analyzeCVFull } from './cvAnalyzer';
 import { Types } from 'mongoose';
+import axios from 'axios';
 
 // Store active polling intervals
 const activePollers: Map<string, NodeJS.Timeout> = new Map();
@@ -98,7 +99,8 @@ async function fetchAndProcessEmails(config: IEmailConfig): Promise<void> {
                     return;
                 }
 
-                // Search for unread emails from last 24 hours with attachments
+                // Search for unread emails from last 24 hours
+                // Removed explicit 'attachment' filter to support Drive links
                 const yesterday = new Date();
                 yesterday.setDate(yesterday.getDate() - 1);
 
@@ -176,6 +178,91 @@ async function fetchAndProcessEmails(config: IEmailConfig): Promise<void> {
 }
 
 /**
+ * Filter for Recruitment related emails
+ */
+function isRecruitmentRelated(subject: string = '', body: string = '', from: string = ''): { isRelated: boolean; reason: string } {
+    const text = (subject + ' ' + body).toLowerCase();
+    const headers = subject.toLowerCase(); // Checking subject specifically for strong signals
+
+    // 1. Blacklist (Ads, Spam, Promotions)
+    const spamKeywords = [
+        'newsletter', 'unsubscribe', 'marketing', 'promotion', 'limited time offer',
+        'exclusive deal', 'webinar', 'sale off', '% off', 'buy now', 'clearance',
+        'alert:', 'digest', 'weekly update', 'notifications@', 'no-reply@'
+    ];
+
+    if (spamKeywords.some(w => text.includes(w) || from.toLowerCase().includes(w))) {
+        return { isRelated: false, reason: 'Detected as Spam/Marketing' };
+    }
+
+    // 2. Whitelist (Recruitment indicators)
+    const recruitmentKeywords = [
+        'cv', 'resume', 'curriculum vitae', 'application', 'applying',
+        'job', 'position', 'candidate', 'hiring', 'vacancy', 'career',
+        'role', 'opportunity', 'cover letter', 'recruit', 'talent'
+    ];
+
+    if (recruitmentKeywords.some(w => text.includes(w))) {
+        return { isRelated: true, reason: 'Keyword Match' };
+    }
+
+    // Default Allow if looks personal but not explicitly spam? 
+    // Or Default Deny? 
+    // User asked "just jo jobs wali hai os ko hi analysis kry".
+    // So if no recruitment keyword is found, strictly skip.
+    return { isRelated: false, reason: 'No intent detected' };
+}
+
+/**
+ * Extract Google Drive Link from text
+ */
+function extractDriveLink(text: string): { fileId: string; type: 'view' | 'id' } | null {
+    // Match standard view links: https://drive.google.com/file/d/FILE_ID/view
+    const viewMatch = text.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (viewMatch) return { fileId: viewMatch[1], type: 'view' };
+
+    // Match id links: https://drive.google.com/open?id=FILE_ID
+    const idMatch = text.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+    if (idMatch) return { fileId: idMatch[1], type: 'id' };
+
+    return null;
+}
+
+/**
+ * Download file from Google Drive (Public)
+ */
+async function downloadDriveFile(fileId: string): Promise<{ buffer: Buffer; filename: string; mimeType: string } | null> {
+    try {
+        const url = `https://drive.google.com/uc?export=download&id=${fileId}`;
+        const response = await axios.get(url, { responseType: 'arraybuffer' });
+
+        const contentDisposition = response.headers['content-disposition'];
+        let filename = 'google-drive-document.pdf'; // Default fallback
+
+        if (contentDisposition) {
+            const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
+            if (filenameMatch) {
+                filename = filenameMatch[1];
+            }
+        }
+
+        // Basic extension check fallback if MIME is generic
+        const contentType = response.headers['content-type'];
+        if (contentType?.includes('pdf') && !filename.endsWith('.pdf')) filename += '.pdf';
+        if (contentType?.includes('word') && !filename.endsWith('.docx')) filename += '.docx';
+
+        return {
+            buffer: Buffer.from(response.data),
+            filename,
+            mimeType: contentType || 'application/pdf'
+        };
+    } catch (error) {
+        console.error('Error downloading from Drive:', error);
+        return null;
+    }
+}
+
+/**
  * Process a single email
  */
 async function processEmail(mail: ParsedMail, config: IEmailConfig): Promise<void> {
@@ -190,6 +277,30 @@ async function processEmail(mail: ParsedMail, config: IEmailConfig): Promise<voi
             return;
         }
 
+        // --- SMART FILTERING ---
+        const filterCheck = isRecruitmentRelated(
+            mail.subject,
+            (mail.text || mail.html || ''),
+            (mail.from?.text || '')
+        );
+
+        if (!filterCheck.isRelated) {
+            console.log(`🚫 SKIPPING: ${mail.subject} (${filterCheck.reason})`);
+            // We don't save skipped emails to DB to keep clean, or we can save with status 'IGNORED'
+            // Saving as IGNORED is better for debugging.
+            await ProcessedEmail.create({
+                company: config.company,
+                messageId,
+                from: mail.from?.text || 'Unknown',
+                subject: mail.subject || 'No Subject',
+                receivedAt: mail.date || new Date(),
+                status: 'SKIPPED',
+                errorMessage: `Filtered: ${filterCheck.reason}`
+            });
+            return;
+        }
+        // -----------------------
+
         // Create processed email record
         const processedEmail = new ProcessedEmail({
             company: config.company,
@@ -200,14 +311,40 @@ async function processEmail(mail: ParsedMail, config: IEmailConfig): Promise<voi
             status: 'PROCESSING'
         });
 
-        // Find CV attachment
-        const cvAttachment = findCVAttachment(mail.attachments || []);
+        // 1. Try to find valid attachment first
+        let cvAttachment: any = findCVAttachment(mail.attachments || []);
+        let originType = 'attachment';
+
+        // 2. If no attachment, check for Google Drive links
+        if (!cvAttachment) {
+            console.log('🔍 No ID valid attachment, checking for Drive links...');
+            const driveLink = extractDriveLink(mail.text || mail.html || '');
+
+            if (driveLink) {
+                console.log(`🔗 Found Drive Link: ${driveLink.fileId} (Type: ${driveLink.type})`);
+                try {
+                    const driveFile = await downloadDriveFile(driveLink.fileId);
+                    if (driveFile) {
+                        cvAttachment = {
+                            filename: driveFile.filename,
+                            content: driveFile.buffer,
+                            contentType: driveFile.mimeType,
+                            size: driveFile.buffer.length
+                        };
+                        originType = 'drive_link';
+                        processedEmail.errorMessage = 'Source: Google Drive Link'; // Log source
+                    }
+                } catch (err) {
+                    console.error('Failed to download Drive file:', err);
+                }
+            }
+        }
 
         if (!cvAttachment) {
             processedEmail.status = 'SKIPPED';
-            processedEmail.errorMessage = 'No CV attachment found';
+            processedEmail.errorMessage = 'No CV attachment or valid Drive link found';
             await processedEmail.save();
-            console.log(`⏭️ No CV attachment in email: ${mail.subject}`);
+            console.log(`⏭️ No valid CV found in email: ${mail.subject}`);
             return;
         }
 
@@ -215,6 +352,7 @@ async function processEmail(mail: ParsedMail, config: IEmailConfig): Promise<voi
         processedEmail.attachmentType = getFileType(cvAttachment.filename || '');
 
         // Parse CV
+        console.log(`📄 Parsing CV (${originType}): ${cvAttachment.filename}`);
         const cvText = await parseCV(cvAttachment.content, cvAttachment.filename || 'document.pdf');
         processedEmail.cvText = cvText.substring(0, 50000); // Store first 50k chars
 

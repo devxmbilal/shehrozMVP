@@ -60,13 +60,22 @@ router.get('/config', async (req: AuthRequest, res: Response): Promise<void> => 
         let config = await EmailConfig.findOne({ company: companyId });
 
         if (!config) {
-            config = new EmailConfig({
-                company: companyId,
-                email: '',
-                appPassword: '',
-                isActive: false
+            // Return default config without saving to DB (avoid validation error)
+            res.json({
+                config: {
+                    email: '',
+                    hasPassword: false,
+                    imapHost: 'imap.gmail.com',
+                    imapPort: 993,
+                    isActive: false,
+                    pollingInterval: 5,
+                    autoAddThreshold: 70,
+                    lastProcessedAt: undefined,
+                    totalProcessed: 0,
+                    totalCandidatesAdded: 0
+                }
             });
-            await config.save();
+            return;
         }
 
         // Don't send the full password

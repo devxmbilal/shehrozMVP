@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Mail, Play, Square, Settings, RefreshCw, CheckCircle, XCircle, Clock, AlertCircle, Eye } from 'lucide-react';
 import api from '@/lib/api';
 
@@ -35,13 +36,6 @@ export default function EmailAgentPage() {
     const [status, setStatus] = useState<AgentStatus | null>(null);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
-    const [showSettings, setShowSettings] = useState(false);
-    const [settings, setSettings] = useState({
-        email: '',
-        appPassword: '',
-        pollingInterval: 5,
-        autoAddThreshold: 70
-    });
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
 
@@ -53,14 +47,6 @@ export default function EmailAgentPage() {
         try {
             const res = await api.get('/email-agent/status');
             setStatus(res.data);
-            if (res.data.config) {
-                setSettings(prev => ({
-                    ...prev,
-                    email: res.data.config.email || '',
-                    pollingInterval: res.data.config.pollingInterval || 5,
-                    autoAddThreshold: res.data.config.autoAddThreshold || 70
-                }));
-            }
         } catch (err) {
             console.error('Failed to fetch status:', err);
         } finally {
@@ -68,22 +54,7 @@ export default function EmailAgentPage() {
         }
     };
 
-    const saveSettings = async () => {
-        setError('');
-        setSuccess('');
-        setActionLoading(true);
 
-        try {
-            await api.put('/email-agent/config', settings);
-            setSuccess('Settings saved successfully!');
-            setShowSettings(false);
-            fetchStatus();
-        } catch (err: any) {
-            setError(err.response?.data?.error || 'Failed to save settings');
-        } finally {
-            setActionLoading(false);
-        }
-    };
 
     const toggleAgent = async () => {
         setError('');
@@ -139,19 +110,19 @@ export default function EmailAgentPage() {
                     </p>
                 </div>
                 <div className="flex items-center gap-4">
-                    <button
-                        onClick={() => setShowSettings(!showSettings)}
+                    <Link
+                        href="/settings"
                         className="p-3 px-6 rounded-xl bg-slate-500/5 hover:bg-slate-500/10 transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest"
                     >
                         <Settings className="w-4 h-4" />
                         Configure
-                    </button>
+                    </Link>
                     <button
                         onClick={toggleAgent}
                         disabled={actionLoading || !status?.config?.email}
                         className={`p-3 px-6 rounded-xl text-white transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest shadow-lg ${status?.isRunning
-                                ? 'bg-red-500 hover:bg-red-600 shadow-red-500/20'
-                                : 'bg-green-500 hover:bg-green-600 shadow-green-500/20'
+                            ? 'bg-red-500 hover:bg-red-600 shadow-red-500/20'
+                            : 'bg-green-500 hover:bg-green-600 shadow-green-500/20'
                             } disabled:opacity-50`}
                     >
                         {actionLoading ? (
@@ -178,83 +149,7 @@ export default function EmailAgentPage() {
                 </div>
             )}
 
-            {/* Settings Panel */}
-            {showSettings && (
-                <div className="card shadow-2xl p-8 mb-8 border-none">
-                    <h2 className="text-lg font-black uppercase tracking-tight mb-6" style={{ color: 'var(--text)' }}>
-                        Gmail Configuration
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <label className="input-label mb-2">Gmail Address</label>
-                            <input
-                                type="email"
-                                value={settings.email}
-                                onChange={(e) => setSettings({ ...settings, email: e.target.value })}
-                                className="input"
-                                placeholder="company@gmail.com"
-                            />
-                        </div>
-                        <div>
-                            <label className="input-label mb-2">
-                                App Password
-                                <a
-                                    href="https://myaccount.google.com/apppasswords"
-                                    target="_blank"
-                                    className="text-blue-500 ml-2 text-[9px]"
-                                >
-                                    (Get App Password)
-                                </a>
-                            </label>
-                            <input
-                                type="password"
-                                value={settings.appPassword}
-                                onChange={(e) => setSettings({ ...settings, appPassword: e.target.value })}
-                                className="input"
-                                placeholder={status?.config?.hasPassword ? '••••••••' : 'Enter app password'}
-                            />
-                        </div>
-                        <div>
-                            <label className="input-label mb-2">Polling Interval (minutes)</label>
-                            <input
-                                type="number"
-                                min={1}
-                                max={60}
-                                value={settings.pollingInterval}
-                                onChange={(e) => setSettings({ ...settings, pollingInterval: Number(e.target.value) })}
-                                className="input"
-                            />
-                        </div>
-                        <div>
-                            <label className="input-label mb-2">Auto-Add Threshold (%)</label>
-                            <input
-                                type="number"
-                                min={0}
-                                max={100}
-                                value={settings.autoAddThreshold}
-                                onChange={(e) => setSettings({ ...settings, autoAddThreshold: Number(e.target.value) })}
-                                className="input"
-                            />
-                            <p className="text-[9px] opacity-40 mt-1">Candidates with score above this will be auto-added</p>
-                        </div>
-                    </div>
-                    <div className="flex justify-end gap-4 mt-6">
-                        <button
-                            onClick={() => setShowSettings(false)}
-                            className="btn btn-secondary"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            onClick={saveSettings}
-                            disabled={actionLoading}
-                            className="btn btn-primary"
-                        >
-                            {actionLoading ? 'Saving...' : 'Save Settings'}
-                        </button>
-                    </div>
-                </div>
-            )}
+
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
@@ -323,12 +218,12 @@ export default function EmailAgentPage() {
                         </div>
                     </div>
                     <div className="mt-6 text-center">
-                        <button
-                            onClick={() => setShowSettings(true)}
-                            className="btn btn-primary"
+                        <Link
+                            href="/settings"
+                            className="btn btn-primary inline-flex items-center gap-2"
                         >
                             Configure Gmail to Get Started
-                        </button>
+                        </Link>
                     </div>
                 </div>
             )}
