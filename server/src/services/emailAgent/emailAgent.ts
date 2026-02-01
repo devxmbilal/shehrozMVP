@@ -363,22 +363,34 @@ async function processEmail(mail: ParsedMail, config: IEmailConfig): Promise<voi
         if (jobIdMatch) {
             const jobId = jobIdMatch[1];
             console.log(`🎯 Found Job ID in subject: ${jobId}`);
-            targetJob = await Job.findOne({
-                _id: jobId,
-                company: config.company,
-                isActive: true
-            });
+
+            // Check if this job is allowed if restrictions are active
+            const isAllowed = !config.targetJobIds || config.targetJobIds.length === 0 ||
+                config.targetJobIds.some(id => id.toString() === jobId);
+
+            if (isAllowed) {
+                targetJob = await Job.findOne({
+                    _id: jobId,
+                    company: config.company,
+                    isActive: true
+                });
+            } else {
+                console.log(`⚠️ Job ID ${jobId} not in allowed targets, will use AI match`);
+            }
 
             if (targetJob) {
                 console.log(`✅ Matched to job: ${targetJob.title}`);
-            } else {
-                console.log(`⚠️ Job ID ${jobId} not found or inactive, will use AI matching`);
             }
         }
 
         // Analyze with AI (for candidate info and fallback job matching)
         console.log(`🤖 Analyzing CV from: ${mail.from?.text}`);
-        const analysis = await analyzeCVFull(cvText, companyId);
+
+        const restrictToJobIds = (config.targetJobIds && config.targetJobIds.length > 0)
+            ? config.targetJobIds.map(id => id.toString())
+            : undefined;
+
+        const analysis = await analyzeCVFull(cvText, companyId, restrictToJobIds);
 
         processedEmail.extractedCandidate = analysis.extractedCandidate;
 
@@ -540,6 +552,7 @@ export async function getAgentStatus(companyId: string) {
             email: config.email,
             pollingInterval: config.pollingInterval,
             autoAddThreshold: config.autoAddThreshold,
+            targetJobIds: config.targetJobIds,
             lastProcessedAt: config.lastProcessedAt,
             totalProcessed: config.totalProcessed,
             totalCandidatesAdded: config.totalCandidatesAdded

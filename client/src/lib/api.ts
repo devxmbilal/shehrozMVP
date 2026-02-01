@@ -141,6 +141,8 @@ export const usersApi = {
     get: (id: string) => api.get(`/users/${id}`),
     create: (data: { email: string; password: string; name: string; role: string }) =>
         api.post('/users', data),
+    update: (id: string, data: { email?: string; password?: string; name?: string; role?: string }) =>
+        api.put(`/users/${id}`, data),
     updateRole: (id: string, role: string) => api.put(`/users/${id}/role`, { role }),
     toggleStatus: (id: string) => api.put(`/users/${id}/status`),
     delete: (id: string) => api.delete(`/users/${id}`),
@@ -179,6 +181,10 @@ export const assessmentApi = {
     getByCandidate: (candidateId: string) => api.get(`/assessment/candidate/${candidateId}`),
     getAll: () => api.get('/assessment/all'),
     getJobResults: (jobId: string) => api.get(`/assessment/job/${jobId}/results`),
+
+    // Legacy methods for candidate assessment page
+    getQuestions: () => api.get('/assessment/questions'),
+    submit: (answers: Record<string, number>) => api.post('/assessment/submit', { answers }),
 
     // Round 1
     submitRound1: (id: string, answers: Record<string, number>) =>
