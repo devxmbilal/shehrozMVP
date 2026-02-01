@@ -324,16 +324,239 @@ router.get('/interviews', authMiddleware, candidateOnly, async (req: AuthRequest
 // GET /api/candidate/assessments - Get pending assessments
 router.get('/assessments', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-        // Find candidate records in SCREENING stage (pending assessment)
-        const pendingAssessments = await Candidate.find({
-            email: req.user!.email,
-            stage: 'SCREENING',
-            assessmentScore: { $exists: false },
-        })
-            .populate('job', 'title description')
-            .populate('company', 'name logo');
+        // Import Assessment model
+        const Assessment = require('../models').Assessment;
 
-        res.json({ assessments: pendingAssessments });
+        // Find candidate records for this user
+        const myCandidateRecords = await Candidate.find({ email: req.user!.email });
+        const candidateIds = myCandidateRecords.map(c => c._id);
+
+        // Find assessments for these candidates
+        const assessments = await Assessment.find({
+            candidate: { $in: candidateIds },
+            status: { $in: ['ROUND1_IN_PROGRESS', 'ROUND1_COMPLETE', 'ROUND2_IN_PROGRESS'] }
+        })
+            .populate({
+                path: 'candidate',
+                populate: { path: 'job', select: 'title description' }
+            })
+            .populate('job', 'title')
+            .sort({ createdAt: -1 });
+
+        res.json({ assessments });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// GET /api/candidate/assessments/:id - Get assessment details for taking test
+router.get('/assessments/:id', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const Assessment = require('../models').Assessment;
+
+        const assessment = await Assessment.findById(req.params.id)
+            .populate({
+                path: 'candidate',
+                populate: { path: 'job', select: 'title description' }
+            })
+            .populate('job', 'title');
+
+        if (!assessment) {
+            res.status(404).json({ error: 'Assessment not found' });
+            return;
+        }
+
+        // Verify this assessment belongs to the current user
+        const candidate = await Candidate.findById(assessment.candidate);
+        if (!candidate || candidate.email !== req.user!.email) {
+            res.status(403).json({ error: 'Not authorized to view this assessment' });
+            return;
+        }
+
+        // Return assessment with questions (hide correct answers from client)
+        const round1Questions = assessment.round1.questions.map((q: any) => ({
+            question: q.question,
+            options: q.options,
+            difficulty: q.difficulty,
+            // Don't send correctAnswer to client!
+        }));
+
+        const round2Questions = assessment.round2?.questions?.map((q: any) => ({
+            question: q.question,
+            options: q.options,
+            difficulty: q.difficulty,
+        })) || [];
+
+        res.json({
+            assessment: {
+                _id: assessment._id,
+                status: assessment.status,
+                round1: {
+                    questions: round1Questions,
+                    score: assessment.round1.score,
+                    percentage: assessment.round1.percentage,
+                    passed: assessment.round1.passed,
+                    attempts: assessment.round1.attempts,
+                    completedAt: assessment.round1.completedAt,
+                    expiresAt: assessment.round1.expiresAt,
+                },
+                round2: assessment.round2?.questions?.length > 0 ? {
+                    questions: round2Questions,
+                    score: assessment.round2.score,
+                    percentage: assessment.round2.percentage,
+                    passed: assessment.round2.passed,
+                    completedAt: assessment.round2.completedAt,
+                } : null,
+                job: assessment.job,
+                candidate: {
+                    name: candidate.name,
+                    job: assessment.candidate?.job,
+                }
+            }
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// POST /api/candidate/assessments/:id/round1/submit - Submit Round 1 answers
+router.post('/assessments/:id/round1/submit', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const Assessment = require('../models').Assessment;
+        const AssessmentConfig = require('../models').AssessmentConfig;
+
+        const assessment = await Assessment.findById(req.params.id);
+        if (!assessment) {
+            res.status(404).json({ error: 'Assessment not found' });
+            return;
+        }
+
+        // Verify ownership
+        const candidate = await Candidate.findById(assessment.candidate);
+        if (!candidate || candidate.email !== req.user!.email) {
+            res.status(403).json({ error: 'Not authorized' });
+            return;
+        }
+
+        if (assessment.round1.completedAt) {
+            res.status(400).json({ error: 'Round 1 already completed' });
+            return;
+        }
+
+        // Calculate score
+        const { answers } = req.body;
+        let score = 0;
+        const questions = assessment.round1.questions;
+        const totalQuestions = questions.length;
+
+        questions.forEach((q: any, index: number) => {
+            if (answers[index.toString()] === q.correctAnswer) {
+                score++;
+            }
+        });
+
+        const percentage = Math.round((score / totalQuestions) * 100);
+
+        // Get pass percentage
+        const config = await AssessmentConfig.findOne({ job: assessment.job });
+        const passPercentage = config?.round1PassPercentage || 60;
+        const passed = percentage >= passPercentage;
+
+        // Update assessment
+        assessment.round1.answers = new Map(Object.entries(answers));
+        assessment.round1.score = score;
+        assessment.round1.percentage = percentage;
+        assessment.round1.passed = passed;
+        assessment.round1.completedAt = new Date();
+        assessment.round1.totalQuestions = totalQuestions;
+        assessment.status = passed ? 'ROUND1_COMPLETE' : 'ROUND1_FAILED';
+
+        await assessment.save();
+
+        res.json({
+            message: passed ? '✅ Round 1 Passed!' : '❌ Round 1 Failed',
+            result: {
+                score,
+                totalQuestions,
+                percentage,
+                passed,
+                passPercentage,
+            }
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// POST /api/candidate/assessments/:id/round2/submit - Submit Round 2 answers
+router.post('/assessments/:id/round2/submit', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const Assessment = require('../models').Assessment;
+        const AssessmentConfig = require('../models').AssessmentConfig;
+
+        const assessment = await Assessment.findById(req.params.id);
+        if (!assessment) {
+            res.status(404).json({ error: 'Assessment not found' });
+            return;
+        }
+
+        // Verify ownership
+        const candidate = await Candidate.findById(assessment.candidate);
+        if (!candidate || candidate.email !== req.user!.email) {
+            res.status(403).json({ error: 'Not authorized' });
+            return;
+        }
+
+        if (assessment.round2?.completedAt) {
+            res.status(400).json({ error: 'Round 2 already completed' });
+            return;
+        }
+
+        if (!assessment.round2?.questions?.length) {
+            res.status(400).json({ error: 'Round 2 not started yet' });
+            return;
+        }
+
+        // Calculate score
+        const { answers } = req.body;
+        let score = 0;
+        const questions = assessment.round2.questions;
+        const totalQuestions = questions.length;
+
+        questions.forEach((q: any, index: number) => {
+            if (answers[index.toString()] === q.correctAnswer) {
+                score++;
+            }
+        });
+
+        const percentage = Math.round((score / totalQuestions) * 100);
+
+        // Get pass percentage
+        const config = await AssessmentConfig.findOne({ job: assessment.job });
+        const passPercentage = config?.round2PassPercentage || 70;
+        const passed = percentage >= passPercentage;
+
+        // Update assessment
+        assessment.round2.answers = new Map(Object.entries(answers));
+        assessment.round2.score = score;
+        assessment.round2.percentage = percentage;
+        assessment.round2.passed = passed;
+        assessment.round2.completedAt = new Date();
+        assessment.round2.totalQuestions = totalQuestions;
+        assessment.status = passed ? 'ROUND2_COMPLETE' : 'ROUND2_FAILED';
+
+        await assessment.save();
+
+        res.json({
+            message: passed ? '✅ Round 2 Passed!' : '❌ Round 2 Failed',
+            result: {
+                score,
+                totalQuestions,
+                percentage,
+                passed,
+                passPercentage,
+            }
+        });
     } catch (error: any) {
         res.status(500).json({ error: error.message });
     }
