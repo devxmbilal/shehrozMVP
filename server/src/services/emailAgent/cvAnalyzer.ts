@@ -105,14 +105,21 @@ If a field is not found, use null. Return ONLY the JSON, no explanation.`;
 export async function matchCVToJobs(
     cvText: string,
     extractedCandidate: IExtractedCandidate,
-    companyId: string
+    companyId: string,
+    restrictToJobIds?: string[]
 ): Promise<JobMatchResult> {
     try {
-        // Get active jobs for this company
-        const activeJobs = await Job.find({
+        const query: any = {
             company: companyId,
             status: 'ACTIVE'
-        }).lean();
+        };
+
+        if (restrictToJobIds && restrictToJobIds.length > 0) {
+            query._id = { $in: restrictToJobIds };
+        }
+
+        // Get active jobs for this company
+        const activeJobs = await Job.find(query).lean();
 
         if (activeJobs.length === 0) {
             return {
@@ -174,7 +181,7 @@ Return ONLY the JSON, no explanation.`;
         const matchedJob = activeJobs[matchedIndex];
 
         return {
-            matchedJob: matchedJob as IJob,
+            matchedJob: matchedJob as any,
             matchedJobTitle: matchedJob.title,
             compatibilityScore: Math.min(100, Math.max(0, matchResult.compatibilityScore || 0)),
             analysis: matchResult.analysis || 'Analysis not available'
@@ -193,7 +200,7 @@ Return ONLY the JSON, no explanation.`;
 /**
  * Full CV analysis pipeline
  */
-export async function analyzeCVFull(cvText: string, companyId: string) {
+export async function analyzeCVFull(cvText: string, companyId: string, restrictToJobIds?: string[]) {
     // Step 1: Extract candidate info
     const extraction = await extractCandidateInfo(cvText);
 
@@ -209,7 +216,7 @@ export async function analyzeCVFull(cvText: string, companyId: string) {
     }
 
     // Step 2: Match to jobs
-    const match = await matchCVToJobs(cvText, extraction.candidate, companyId);
+    const match = await matchCVToJobs(cvText, extraction.candidate, companyId, restrictToJobIds);
 
     return {
         extractedCandidate: extraction.candidate,

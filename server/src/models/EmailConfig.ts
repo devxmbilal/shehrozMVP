@@ -13,7 +13,8 @@ export interface IEmailConfig extends Document {
     isActive: boolean;
     pollingInterval: number; // minutes
     autoAddThreshold: number; // score threshold for auto-adding candidates (0-100)
-    targetJobId?: Types.ObjectId; // Optional: Restrict to specific job
+    targetJobId?: Types.ObjectId; // Legacy: Restrict to specific job
+    targetJobIds?: Types.ObjectId[]; // New: Restrict to multiple jobs
 
 
     // Stats
@@ -72,6 +73,10 @@ const emailConfigSchema = new Schema<IEmailConfig>(
             ref: 'Job',
             default: null
         },
+        targetJobIds: [{
+            type: Schema.Types.ObjectId,
+            ref: 'Job'
+        }],
 
         lastProcessedAt: Date,
         totalProcessed: {

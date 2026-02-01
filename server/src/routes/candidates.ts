@@ -140,7 +140,7 @@ router.post(
                 req.user!.company,
                 'UPLOAD_CV',
                 'Candidate',
-                candidate._id as string,
+                candidate._id.toString(),
                 `Uploaded CV for ${name} (${job.title})`
             );
 
@@ -215,7 +215,7 @@ router.post('/:id/analyze', param('id').isMongoId(), async (req: AuthRequest, re
             req.user!.company,
             'ANALYZE_CV',
             'Candidate',
-            candidate._id as string,
+            candidate._id.toString(),
             `Analyzed CV for ${candidate.name} - Score: ${candidate.compatibilityScore}%`
         );
 
@@ -342,9 +342,9 @@ router.post('/:id/talent-pool', param('id').isMongoId(), async (req: AuthRequest
         await logActivity(
             req.user!._id,
             req.user!.company,
-            'ADD_TO_TALENT_POOL',
+            'ADD_TO_TALENT_POOL' as any,
             'Candidate',
-            candidate._id as string,
+            candidate._id.toString(),
             `Added ${candidate.name} to Talent Pool`
         );
 
@@ -525,9 +525,9 @@ router.post('/:id/outreach', param('id').isMongoId(), async (req: AuthRequest, r
         await logActivity(
             req.user!._id,
             req.user!.company,
-            'OUTREACH',
+            'OUTREACH' as any,
             'Candidate',
-            candidate._id as string,
+            candidate._id.toString(),
             `Contacted ${candidate.name}`
         );
 

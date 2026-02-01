@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Mail, Play, Square, Settings, RefreshCw, CheckCircle, XCircle, Clock, AlertCircle, Eye } from 'lucide-react';
+import { Mail, Play, Square, Settings, RefreshCw, CheckCircle, XCircle, Clock, AlertCircle, Eye, Target, Filter } from 'lucide-react';
 import api from '@/lib/api';
 
 interface EmailConfig {
@@ -10,6 +10,7 @@ interface EmailConfig {
     hasPassword: boolean;
     pollingInterval: number;
     autoAddThreshold: number;
+    targetJobIds?: string[];
     lastProcessedAt?: string;
     totalProcessed: number;
     totalCandidatesAdded: number;
@@ -32,15 +33,23 @@ interface AgentStatus {
     recentEmails: ProcessedLog[];
 }
 
+interface Job {
+    _id: string;
+    title: string;
+}
+
 export default function EmailAgentPage() {
     const [status, setStatus] = useState<AgentStatus | null>(null);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
+    const [jobUpdateLoading, setJobUpdateLoading] = useState(false);
+    const [activeJobs, setActiveJobs] = useState<Job[]>([]);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
 
     useEffect(() => {
         fetchStatus();
+        fetchActiveJobs();
     }, []);
 
     const fetchStatus = async () => {
@@ -54,7 +63,41 @@ export default function EmailAgentPage() {
         }
     };
 
+    const fetchActiveJobs = async () => {
+        try {
+            const res = await api.get('/jobs?status=ACTIVE');
+            if (res.data.jobs) {
+                setActiveJobs(res.data.jobs);
+            }
+        } catch (error) {
+            console.error('Failed to fetch jobs', error);
+        }
+    };
 
+    const handleTargetJobChange = async (jobIds: string[]) => {
+        setJobUpdateLoading(true);
+        setError('');
+        setSuccess('');
+
+        try {
+            await api.put('/email-agent/config', {
+                targetJobIds: jobIds
+            });
+
+            if (status && status.config) {
+                setStatus({
+                    ...status,
+                    config: { ...status.config, targetJobIds: jobIds }
+                });
+            }
+            setSuccess(jobIds.length > 0 ? `Updated: ${jobIds.length} job targets` : 'Auto-Detect Mode Active');
+            setTimeout(() => setSuccess(''), 3000);
+        } catch (err: any) {
+            setError(err.response?.data?.error || 'Failed to update configuration');
+        } finally {
+            setJobUpdateLoading(false);
+        }
+    };
 
     const toggleAgent = async () => {
         setError('');
@@ -149,8 +192,6 @@ export default function EmailAgentPage() {
                 </div>
             )}
 
-
-
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
                 <div className="card p-6 bg-blue-600/5 border-none">
@@ -228,7 +269,109 @@ export default function EmailAgentPage() {
                 </div>
             )}
 
-            {/* Recent Emails */}
+            {/* Multi-Job Target Selector */}
+            {status?.config?.email && (
+                <div className="card p-6 mb-8 border-2 border-dashed" style={{ backgroundColor: 'var(--surface-light)', borderColor: 'var(--surface-border)' }}>
+                    <div className="flex flex-col md:flex-row items-start justify-between gap-8">
+                        <div className="flex items-center gap-4">
+                            <div
+                                className="w-12 h-12 rounded-2xl flex items-center justify-center transition-all"
+                                style={{
+                                    backgroundColor: status.config.targetJobIds && status.config.targetJobIds.length > 0
+                                        ? 'var(--primary)'
+                                        : 'var(--surface)',
+                                    color: status.config.targetJobIds && status.config.targetJobIds.length > 0
+                                        ? 'white'
+                                        : 'var(--text-secondary)',
+                                    boxShadow: status.config.targetJobIds && status.config.targetJobIds.length > 0
+                                        ? '0 20px 25px -5px rgba(59, 130, 246, 0.2)'
+                                        : 'none'
+                                }}
+                            >
+                                <Target className="w-6 h-6" />
+                            </div>
+                            <div>
+                                <h3 className="text-sm font-black uppercase tracking-tight">Job Target Control</h3>
+                                <p className="text-[10px] font-bold opacity-50 max-w-xs mt-1 leading-relaxed">
+                                    {status.config.targetJobIds && status.config.targetJobIds.length > 0
+                                        ? `Processing CVs for ${status.config.targetJobIds.length} specific job(s) only.`
+                                        : "Auto-Detect Mode: Processing CVs for ALL active jobs."}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="w-full md:w-1/2">
+                            {/* Selected Job Badges */}
+                            <div className="flex flex-wrap gap-2 mb-4">
+                                {status.config.targetJobIds && status.config.targetJobIds.length > 0 ? (
+                                    status.config.targetJobIds.map(id => {
+                                        const job = activeJobs.find(j => j._id === id);
+                                        return (
+                                            <div key={id} className="bg-indigo-600 text-white pl-3 pr-2 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest flex items-center gap-2 shadow-lg animate-fadeIn">
+                                                <span>🎯 {job?.title || 'Job'}</span>
+                                                <button
+                                                    onClick={() => {
+                                                        const current = status.config?.targetJobIds || [];
+                                                        handleTargetJobChange(current.filter(x => x !== id));
+                                                    }}
+                                                    className="hover:bg-indigo-700/50 rounded-md p-1 transition-colors"
+                                                >
+                                                    <XCircle className="w-3 h-3" />
+                                                </button>
+                                            </div>
+                                        );
+                                    })
+                                ) : (
+                                    <div className="bg-slate-800 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 shadow-lg">
+                                        <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                                        🤖 AI Auto-Detect (All Jobs)
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Job Selection Dropdown */}
+                            <div className="relative group">
+                                <Filter className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 opacity-30 group-focus-within:opacity-100 transition-opacity" />
+                                <select
+                                    className="w-full h-12 pl-12 pr-4 rounded-xl border-2 font-bold text-xs ring-0 outline-none focus:border-indigo-500 transition-all appearance-none cursor-pointer"
+                                    style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', borderColor: 'var(--surface-border)' }}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        if (val === 'CLEAR') {
+                                            handleTargetJobChange([]);
+                                        } else if (val) {
+                                            const current = status.config?.targetJobIds || [];
+                                            if (!current.includes(val)) {
+                                                handleTargetJobChange([...current, val]);
+                                            }
+                                        }
+                                        e.target.value = '';
+                                    }}
+                                    disabled={jobUpdateLoading}
+                                >
+                                    <option value="" disabled selected>Add Job Target...</option>
+                                    <option value="CLEAR">✨ Clear All (Auto-Detect Mode)</option>
+                                    <optgroup label="Active Jobs">
+                                        {activeJobs
+                                            .filter(j => !status.config?.targetJobIds?.includes(j._id))
+                                            .map(job => (
+                                                <option key={job._id} value={job._id}>{job.title}</option>
+                                            ))
+                                        }
+                                    </optgroup>
+                                </select>
+                                {jobUpdateLoading && (
+                                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
+                                        <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Processing Logs */}
             <div className="card shadow-2xl overflow-hidden border-none">
                 <div className="p-6 border-b" style={{ borderColor: 'var(--surface-border)' }}>
                     <div className="flex items-center justify-between">
