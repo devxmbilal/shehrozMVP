@@ -233,7 +233,8 @@ router.post('/jobs/:id/apply', authMiddleware, candidateOnly, async (req: AuthRe
             job: jobId,
             company: job.company,
             stage: 'SOURCING',
-            cvUrl: resumeUrl || req.user!.resumeUrl,
+            source: 'job-board', // Candidate applied via portal
+            cvUrl: resumeUrl || req.user!.resumeUrl || 'No CV provided',
             cvText: coverLetter || '',
             appliedBy: userId,
         });

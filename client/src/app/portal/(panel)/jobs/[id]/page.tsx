@@ -40,7 +40,7 @@ export default function JobDetailsPage() {
     useEffect(() => {
         const fetchJob = async () => {
             try {
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/candidate/jobs/${params.id}`);
+                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/candidate/jobs/${params.id}`);
                 const data = await res.json();
                 setJob(data.job);
             } catch (error) {
@@ -63,7 +63,7 @@ export default function JobDetailsPage() {
                 return;
             }
 
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/candidate/jobs/${params.id}/apply`, {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/candidate/jobs/${params.id}/apply`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

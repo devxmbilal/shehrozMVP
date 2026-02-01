@@ -51,10 +51,10 @@ export default function CandidateDashboard() {
         try {
             const token = localStorage.getItem('candidateToken');
             const [appsRes, interviewsRes] = await Promise.all([
-                fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/candidate/applications`, {
+                fetch(`${process.env.NEXT_PUBLIC_API_URL}/candidate/applications`, {
                     headers: { Authorization: `Bearer ${token}` },
                 }),
-                fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/candidate/interviews`, {
+                fetch(`${process.env.NEXT_PUBLIC_API_URL}/candidate/interviews`, {
                     headers: { Authorization: `Bearer ${token}` },
                 }),
             ]);

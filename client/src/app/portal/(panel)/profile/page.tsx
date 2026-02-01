@@ -29,7 +29,7 @@ export default function CandidateProfilePage() {
         const fetchProfile = async () => {
             try {
                 const token = localStorage.getItem('candidateToken');
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/candidate/profile`, {
+                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/candidate/profile`, {
                     headers: { Authorization: `Bearer ${token}` },
                 });
                 const data = await res.json();
@@ -57,7 +57,7 @@ export default function CandidateProfilePage() {
 
         try {
             const token = localStorage.getItem('candidateToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/candidate/profile`, {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/candidate/profile`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',

@@ -212,13 +212,45 @@ router.post(
 
             const { role, industry, seniority, orgType, location } = req.body;
 
-            const generatedJD = await generateJobDescription({
-                role,
-                industry,
-                seniority,
-                orgType: orgType || 'Standard Company',
-                location,
-            });
+            let generatedJD;
+            let usedFallback = false;
+
+            try {
+                generatedJD = await generateJobDescription({
+                    role,
+                    industry,
+                    seniority,
+                    orgType: orgType || 'Standard Company',
+                    location,
+                });
+            } catch (aiError: any) {
+                console.warn('AI generation failed, using fallback template:', aiError.message);
+                usedFallback = true;
+
+                // Fallback template when AI is unavailable
+                generatedJD = {
+                    description: `We are looking for a talented ${role} to join our ${industry} team. This is a ${seniority} level position${location ? ` based in ${location}` : ''}.
+
+As a ${role}, you will play a key role in driving our company's success. We're looking for someone who is passionate about their work and ready to contribute to a dynamic team environment.
+
+This position offers competitive compensation, professional growth opportunities, and a collaborative work culture.`,
+                    requirements: [
+                        `Proven experience as a ${role} or similar position`,
+                        `Strong understanding of ${industry} industry`,
+                        `Excellent communication and interpersonal skills`,
+                        `Problem-solving abilities and attention to detail`,
+                        `Ability to work independently and as part of a team`,
+                        `${seniority === 'Senior' ? '5+ years' : seniority === 'Mid' ? '2-4 years' : '0-2 years'} of relevant experience`
+                    ],
+                    benefits: [
+                        'Competitive salary package',
+                        'Professional development opportunities',
+                        'Flexible work environment',
+                        'Health and wellness benefits'
+                    ],
+                    skills: [role, industry, 'Communication', 'Teamwork', 'Problem Solving']
+                };
+            }
 
             // Create job with generated JD
             const job = new Job({
@@ -242,12 +274,14 @@ router.post(
                 'CREATE_JOB',
                 'Job',
                 job._id as string,
-                `AI Generated job: ${role}`
+                `${usedFallback ? 'Manual template' : 'AI Generated'} job: ${role}`
             );
 
             res.status(201).json({
                 job,
                 generatedContent: generatedJD,
+                usedFallback,
+                message: usedFallback ? 'Job created with template (AI quota exceeded). You can edit the description manually.' : 'Job created with AI-generated description'
             });
         } catch (error) {
             console.error('Generate JD error:', error);

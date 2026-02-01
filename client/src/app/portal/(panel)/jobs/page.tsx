@@ -38,7 +38,7 @@ export default function BrowseJobsPage() {
             if (industry) params.set('industry', industry);
             if (seniority) params.set('seniority', seniority);
 
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/candidate/jobs?${params}`);
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/candidate/jobs?${params}`);
             const data = await res.json();
             setJobs(data.jobs || []);
             setPagination(data.pagination || { page: 1, limit: 12, total: 0, pages: 0 });

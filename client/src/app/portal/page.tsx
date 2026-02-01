@@ -32,7 +32,7 @@ export default function CandidateLoginPage() {
         setLoading(true);
 
         try {
-            const endpoint = isLogin ? '/api/candidate/login' : '/api/candidate/register';
+            const endpoint = isLogin ? '/candidate/login' : '/candidate/register';
             const body = isLogin
                 ? { email: formData.email, password: formData.password }
                 : formData;
