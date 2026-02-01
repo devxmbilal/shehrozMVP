@@ -169,6 +169,10 @@ export const publicApi = {
 };
 
 export const assessmentApi = {
+    // Generic questions (for vetting page)
+    getQuestions: () => api.get('/assessment/questions'),
+    submit: (answers: Record<string, number>) => api.post('/assessment/submit', { answers }),
+
     // Config
     getConfig: (jobId: string) => api.get(`/assessment/config/${jobId}`),
     updateConfig: (jobId: string, data: any) => api.put(`/assessment/config/${jobId}`, data),

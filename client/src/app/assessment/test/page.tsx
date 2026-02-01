@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 
 interface Question {
@@ -10,7 +10,7 @@ interface Question {
     category: string;
 }
 
-export default function AntiCheatAssessment() {
+function AssessmentContent() {
     const searchParams = useSearchParams();
     const candidateId = searchParams.get('id');
 
@@ -208,5 +208,13 @@ export default function AntiCheatAssessment() {
                 </div>
             </div>
         </div>
+    );
+}
+
+export default function AntiCheatAssessment() {
+    return (
+        <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 text-white">Loading...</div>}>
+            <AssessmentContent />
+        </Suspense>
     );
 }
