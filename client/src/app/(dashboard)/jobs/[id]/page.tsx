@@ -7,6 +7,7 @@ import { jobsApi, candidatesApi } from '@/lib/api';
 import { Job, Candidate } from '@/types';
 import { Download, Share2, Linkedin, Mail, Link as LinkIcon, Check } from 'lucide-react';
 import ShareModal from '@/components/ShareModal';
+import CandidateEvaluation from '@/components/CandidateEvaluation';
 
 const stageColors: Record<string, string> = {
     SOURCING: 'bg-slate-500',
@@ -250,49 +251,9 @@ export default function JobDetailPage() {
                     </div>
                 </div>
 
-                {/* Candidates Section */}
-                <div className="card shadow-2xl overflow-hidden border-none p-0 bg-slate-500/[0.02]">
-                    <div className="p-8 pb-4">
-                        <div className="flex items-center justify-between mb-8">
-                            <h2 className="text-[10px] font-black uppercase tracking-[0.3em] opacity-30">Talent Pool</h2>
-                            <span className="p-1 px-3 bg-blue-600/10 text-blue-600 rounded-lg text-[10px] font-black shadow-sm">{candidates.length}</span>
-                        </div>
-
-                        {candidates.length === 0 ? (
-                            <div className="text-center py-16 border-2 border-dashed border-slate-500/10 rounded-3xl">
-                                <p className="opacity-30 mb-8 font-black text-[10px] uppercase tracking-widest italic">Inventory currently depleted</p>
-                                <Link href={`/candidates?jobId=${job._id}`} className="p-3 px-6 rounded-xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest shadow-xl shadow-blue-600/20 inline-block">
-                                    + Manual Ingest
-                                </Link>
-                            </div>
-                        ) : (
-                            <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2 no-scrollbar">
-                                {candidates.map((candidate) => (
-                                    <Link
-                                        key={candidate._id}
-                                        href={`/candidates/${candidate._id}`}
-                                        className="block p-6 rounded-2xl bg-slate-500/[0.03] hover:bg-blue-600/[0.05] border border-transparent hover:border-blue-600/10 transition-all group relative overflow-hidden"
-                                    >
-                                        <div className="absolute top-0 right-0 w-1 h-full bg-blue-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                                        <div className="flex items-center justify-between mb-4">
-                                            <p className="font-bold group-hover:text-blue-600 transition-colors uppercase text-sm tracking-tight" style={{ color: 'var(--text)' }}>{candidate.name}</p>
-                                            {candidate.compatibilityScore !== undefined && (
-                                                <span
-                                                    className={`text-sm font-black ${candidate.compatibilityScore >= 70 ? 'text-green-500' : 'text-yellow-500'}`}
-                                                >
-                                                    {candidate.compatibilityScore}%
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div className="flex items-center gap-3">
-                                            <div className={`w-1.5 h-1.5 rounded-full ${stageColors[candidate.stage]}`} />
-                                            <span className="text-[9px] font-black uppercase opacity-30 tracking-[0.1em]">{candidate.stage.replace('_', ' ')}</span>
-                                        </div>
-                                    </Link>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                {/* Candidate Evaluation Section */}
+                <div className="lg:col-span-1">
+                    <CandidateEvaluation job={job} initialCandidates={candidates} />
                 </div>
             </div>
         </div>

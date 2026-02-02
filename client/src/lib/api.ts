@@ -51,11 +51,25 @@ export const jobsApi = {
         api.get('/jobs', { params }),
     get: (id: string) => api.get(`/jobs/${id}`),
     create: (data: any) => api.post('/jobs', data),
-    generateJD: (data: { role: string; industry: string; seniority: string; orgType?: string; location?: string }) =>
+    generateJD: (data: {
+        role: string;
+        industry: string;
+        seniority: string;
+        orgType?: string;
+        orgStructure?: string;
+        orgSize?: string;
+        employmentType?: string;
+        usageType?: string;
+        location?: string;
+    }) =>
         api.post('/jobs/generate-jd', data),
     update: (id: string, data: any) => api.put(`/jobs/${id}`, data),
     delete: (id: string) => api.delete(`/jobs/${id}`),
     download: (id: string) => api.get(`/jobs/${id}/download`, { responseType: 'arraybuffer' }),
+    uploadJD: (formData: FormData) =>
+        api.post('/jobs/upload-jd', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        }),
 };
 
 // Candidates API

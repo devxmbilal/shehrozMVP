@@ -92,8 +92,6 @@ router.post(
     upload.single('cv'),
     [
         body('jobId').isMongoId(),
-        body('name').trim().notEmpty(),
-        body('email').isEmail().normalizeEmail(),
     ],
     async (req: AuthRequest, res: Response): Promise<void> => {
         try {
@@ -122,13 +120,14 @@ router.post(
 
             // Create candidate
             const candidate = new Candidate({
-                name,
-                email,
-                phone,
+                name: name || 'Candidate',
+                email: email || `placeholder-${Date.now()}@example.com`,
+                phone: phone || '',
                 cvUrl: `uploads/${Date.now()}-${req.file.originalname}`,
                 cvText,
                 source: 'manual',
                 job: jobId,
+                company: req.user?.company,
                 stage: 'SOURCING',
             });
 
@@ -141,7 +140,7 @@ router.post(
                 'UPLOAD_CV',
                 'Candidate',
                 candidate._id.toString(),
-                `Uploaded CV for ${name} (${job.title})`
+                `Uploaded CV for ${name || 'Candidate'} (${job.title})`
             );
 
             res.status(201).json({ candidate });
@@ -173,9 +172,24 @@ router.post('/:id/analyze', param('id').isMongoId(), async (req: AuthRequest, re
             const analysis = await analyzeCV(candidate.cvText, job.description);
             candidate.compatibilityScore = analysis.compatibilityScore;
             candidate.executiveSummary = analysis.executiveSummary;
-            candidate.aiAnalysis = analysis.aiAnalysis;
-            candidate.redFlags = analysis.redFlags;
+            candidate.redFlags = analysis.structuredAnalysis.potentialRedFlags;
             candidate.suggestedQuestions = analysis.suggestedQuestions;
+
+            // Map rich analysis
+            candidate.aiAnalysis = {
+                dimensionScores: analysis.dimensionScores,
+                crossFunctionalAnalysis: analysis.crossFunctionalAnalysis,
+                structuredAnalysis: analysis.structuredAnalysis,
+                analyzedAt: new Date()
+            };
+
+            // Update name and email if they were empty or generic
+            if (analysis.name && (candidate.name === 'Candidate' || !candidate.name)) {
+                candidate.name = analysis.name;
+            }
+            if (analysis.email && (!candidate.email || candidate.email.includes('placeholder'))) {
+                candidate.email = analysis.email;
+            }
         } catch (aiError) {
             console.log('AI Analysis failed, using Smart Mock for Demo');
 

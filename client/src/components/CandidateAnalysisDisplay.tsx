@@ -1,0 +1,139 @@
+import React from 'react';
+import {
+    BrainCircuit,
+    AlertTriangle,
+    Share2,
+} from 'lucide-react';
+import { Candidate } from '@/types';
+
+const DimensionBar = ({ label, score, justification }: { label: string; score: number; justification: string }) => {
+    const getColor = (s: number) => {
+        if (s > 75) return 'text-green-500';
+        if (s > 50) return 'text-yellow-500';
+        return 'text-red-500';
+    };
+
+    const getBgColor = (s: number) => {
+        if (s > 75) return 'bg-green-500';
+        if (s > 50) return 'bg-yellow-500';
+        return 'bg-red-500';
+    };
+
+    return (
+        <div className="space-y-3">
+            <div className="flex justify-between items-center">
+                <span className="text-[10px] font-black uppercase tracking-widest opacity-40">{label}</span>
+                <span className={`text-sm font-black ${getColor(score)}`}>{score}%</span>
+            </div>
+            <div className="w-full bg-slate-500/10 rounded-full h-1.5 overflow-hidden">
+                <div className={`h-full rounded-full transition-all duration-1000 ${getBgColor(score)}`} style={{ width: `${score}%` }}></div>
+            </div>
+            <p className="text-[9px] font-bold italic opacity-40 leading-relaxed tracking-tight">{justification}</p>
+        </div>
+    );
+};
+
+interface CandidateAnalysisDisplayProps {
+    candidate: Candidate;
+}
+
+export default function CandidateAnalysisDisplay({ candidate }: CandidateAnalysisDisplayProps) {
+    const evalRes = (candidate as any).aiAnalysis || (candidate as any).result; // Handle both candidate types (server/local result)
+
+    if (!evalRes) return <div className="text-center py-10 opacity-20">No analysis data available</div>;
+
+    return (
+        <div className="space-y-12 animate-fadeIn">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 sm:gap-12">
+                {/* Metrics & Flags */}
+                <div className="lg:col-span-1 space-y-10">
+                    {/* Dimension Scores */}
+                    <div className="space-y-8">
+                        {evalRes.dimensionScores && (
+                            <>
+                                <DimensionBar label="Technical Fit" score={evalRes.dimensionScores.technicalFit.score} justification={evalRes.dimensionScores.technicalFit.justification} />
+                                <DimensionBar label="Experience Quality" score={evalRes.dimensionScores.experienceQuality.score} justification={evalRes.dimensionScores.experienceQuality.justification} />
+                                <DimensionBar label="Cultural Fit" score={evalRes.dimensionScores.culturalFit.score} justification={evalRes.dimensionScores.culturalFit.justification} />
+                            </>
+                        )}
+                    </div>
+
+                    {/* Red Flags */}
+                    {evalRes.structuredAnalysis?.potentialRedFlags?.length > 0 && (
+                        <div className="p-5 sm:p-6 rounded-2xl bg-red-600/[0.03] border border-red-600/10 relative overflow-hidden">
+                            <div className="absolute top-0 right-0 w-16 h-16 bg-red-600/5 blur-2xl"></div>
+                            <h3 className="text-[9px] font-black text-red-600 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                <AlertTriangle className="w-3.5 h-3.5" /> ANOMALIES
+                            </h3>
+                            <ul className="space-y-3">
+                                {evalRes.structuredAnalysis.potentialRedFlags.map((flag: string, idx: number) => (
+                                    <li key={idx} className="text-[9px] font-bold text-red-600 uppercase tracking-tight leading-relaxed italic opacity-70">
+                                        ● {flag}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </div>
+
+                {/* Synthesis & Breakdowns */}
+                <div className="lg:col-span-3 space-y-10">
+                    {/* Executive Summary */}
+                    <div className="relative">
+                        <h3 className="text-[9px] font-black uppercase tracking-widest mb-4 opacity-30 flex items-center gap-3">
+                            EXECUTIVE SYNTHESIS
+                            <div className="h-px flex-1 bg-slate-500/5"></div>
+                        </h3>
+                        <p className="text-base sm:text-lg font-bold italic leading-relaxed opacity-80" style={{ color: 'var(--text)' }}>
+                            "{evalRes.executiveSummary || 'No synthesis generated.'}"
+                        </p>
+                    </div>
+
+                    {/* Technical Skills Match */}
+                    <div className="space-y-4">
+                        <h3 className="text-[9px] font-black uppercase tracking-widest opacity-30">TECHNICAL SPECTRUM</h3>
+                        <div className="flex flex-wrap gap-2 sm:gap-3">
+                            {evalRes.structuredAnalysis?.technicalSkillsMatch?.map((item: any, i: number) => (
+                                <div key={i} className="flex items-center gap-3 p-2 px-3 sm:px-4 rounded-xl bg-slate-500/5 border border-slate-500/10">
+                                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-tight">{item.skill}</span>
+                                    <span className={`text-[7px] sm:text-[8px] font-black px-1.5 py-0.5 rounded uppercase ${item.proficiency === 'Expert' ? 'bg-green-600/20 text-green-500' :
+                                        item.proficiency === 'Proficient' ? 'bg-blue-600/20 text-blue-500' :
+                                            'bg-slate-600/20 text-slate-500'
+                                        }`}>{item.proficiency}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* STAR Analysis */}
+                    <div className="p-5 sm:p-6 rounded-2xl bg-slate-500/[0.03] border border-slate-500/10">
+                        <h3 className="text-[9px] font-black uppercase tracking-widest mb-4 opacity-30">EXPERIENCE ARCHITECTURE (STAR)</h3>
+                        <p className="text-xs sm:text-sm font-bold opacity-70 leading-relaxed italic">
+                            {evalRes.structuredAnalysis?.experienceRelevance || 'N/A'}
+                        </p>
+                    </div>
+
+                    {/* Cross Functional Pivot Analysis */}
+                    {evalRes.crossFunctionalAnalysis && (
+                        <div className={`p-5 sm:p-6 rounded-2xl border transition-all ${evalRes.crossFunctionalAnalysis.isPivot ? 'bg-indigo-600/[0.05] border-indigo-600/10' : 'bg-slate-500/[0.03] border-slate-500/10'
+                            }`}>
+                            <h3 className="text-[9px] font-black uppercase tracking-widest mb-4 flex items-center gap-3" style={{ color: evalRes.crossFunctionalAnalysis.isPivot ? 'var(--indigo-400)' : 'var(--text)' }}>
+                                {evalRes.crossFunctionalAnalysis.isPivot ? '🔄 CROSS-FUNCTIONAL PIVOT' : '➡️ CAREER TRAJECTORY'}
+                            </h3>
+                            <p className="text-xs sm:text-sm font-bold italic opacity-70 mb-6 leading-relaxed">
+                                {evalRes.crossFunctionalAnalysis.analysis}
+                            </p>
+                            <div className="flex flex-wrap gap-2 text-center">
+                                {evalRes.crossFunctionalAnalysis.transferableSkills.map((skill: string, idx: number) => (
+                                    <span key={idx} className="p-1 px-3 rounded-lg bg-slate-500/10 border border-slate-500/10 text-[8px] font-black uppercase tracking-widest opacity-60">
+                                        {skill}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}

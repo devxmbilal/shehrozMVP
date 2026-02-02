@@ -29,6 +29,10 @@ export interface Job {
     salaryRange?: string;
     coverImage?: string;
     notificationEmail?: string;
+    employmentType?: string;
+    orgSize?: string;
+    orgStructure?: string;
+    usageType?: string;
     requirements?: {
         education: string[];
         experience: string[];
@@ -58,6 +62,26 @@ export interface Candidate {
         achievements?: string[];
         softSkills?: string;
         education?: string;
+
+        // Rich Evaluation
+        dimensionScores?: {
+            technicalFit: { score: number; justification: string };
+            experienceQuality: { score: number; justification: string };
+            culturalFit: { score: number; justification: string };
+        };
+        crossFunctionalAnalysis?: {
+            isPivot: boolean;
+            transferableSkills: string[];
+            analysis: string;
+        };
+        structuredAnalysis?: {
+            experienceRelevance: string;
+            technicalSkillsMatch: Array<{ skill: string; proficiency: string }>;
+            achievementsAndImpact: string;
+            softSkills: string[];
+            potentialRedFlags: string[];
+        };
+
         // CV Match Analysis
         matchScore?: number;
         skillsMatched?: string[];
