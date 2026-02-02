@@ -678,30 +678,30 @@ function CandidatesContent() {
                                     ))}
                                 </select>
                             </div>
-                            <div className="space-y-2">
-                                <label className="input-label ml-1">Full Name *</label>
-                                <input
-                                    type="text"
-                                    value={uploadData.name}
-                                    onChange={(e) => setUploadData({ ...uploadData, name: e.target.value })}
-                                    className="input font-bold py-4 border-none shadow-inner"
-                                    placeholder="e.g. Sarah Jenkins"
-                                    required
-                                />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="input-label ml-1 opacity-40">Full Name (Optional)</label>
+                                    <input
+                                        type="text"
+                                        value={uploadData.name}
+                                        onChange={(e) => setUploadData({ ...uploadData, name: e.target.value })}
+                                        className="input font-bold py-4 border-none shadow-inner"
+                                        placeholder="AI will extract"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="input-label ml-1 opacity-40">Email (Optional)</label>
+                                    <input
+                                        type="email"
+                                        value={uploadData.email}
+                                        onChange={(e) => setUploadData({ ...uploadData, email: e.target.value })}
+                                        className="input font-bold py-4 border-none shadow-inner"
+                                        placeholder="AI will extract"
+                                    />
+                                </div>
                             </div>
                             <div className="space-y-2">
-                                <label className="input-label ml-1">Email *</label>
-                                <input
-                                    type="email"
-                                    value={uploadData.email}
-                                    onChange={(e) => setUploadData({ ...uploadData, email: e.target.value })}
-                                    className="input font-bold py-4 border-none shadow-inner"
-                                    placeholder="sarah@example.com"
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="input-label ml-1">CV File *</label>
+                                <label className="input-label ml-1">Upload CV Record *</label>
                                 <input
                                     type="file"
                                     accept=".pdf,.docx,.txt"
@@ -709,6 +709,7 @@ function CandidatesContent() {
                                     className="input font-bold py-4 border-none shadow-inner pt-[13px] text-xs opacity-60 cursor-pointer"
                                     required
                                 />
+                                <p className="text-[8px] font-black opacity-30 uppercase tracking-[0.2em] mt-2">PDF, DOCX, or TXT supported</p>
                             </div>
                             <div className="flex gap-4 pt-6">
                                 <button type="button" onClick={() => setShowUpload(false)} className="btn btn-secondary flex-1 py-4 font-black uppercase text-[10px] tracking-widest">

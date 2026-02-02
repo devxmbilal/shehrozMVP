@@ -1,10 +1,17 @@
 import { Router, Response } from 'express';
 import { body, validationResult, param, query } from 'express-validator';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx';
+import multer from 'multer';
 import { Job } from '../models';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
-import { generateJobDescription } from '../services/gemini/jdGenerator';
+import { generateJobDescription, structureJD } from '../services/gemini/jdGenerator';
+import { parseDocument } from '../services/parser';
 import { logActivity } from '../utils/logger';
+
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+});
 
 const router = Router();
 
@@ -200,6 +207,10 @@ router.post(
         body('industry').trim().notEmpty(),
         body('seniority').trim().notEmpty(),
         body('orgType').optional().trim(),
+        body('orgStructure').optional().trim(),
+        body('orgSize').optional().trim(),
+        body('usageType').optional().trim(),
+        body('employmentType').optional().trim(),
         body('location').optional().trim(),
     ],
     async (req: AuthRequest, res: Response): Promise<void> => {
@@ -210,7 +221,7 @@ router.post(
                 return;
             }
 
-            const { role, industry, seniority, orgType, location } = req.body;
+            const { role, industry, seniority, orgType, orgStructure, orgSize, usageType, employmentType, location } = req.body;
 
             let generatedJD;
             let usedFallback = false;
@@ -220,7 +231,11 @@ router.post(
                     role,
                     industry,
                     seniority,
-                    orgType: orgType || 'Standard Company',
+                    orgType,
+                    orgStructure,
+                    orgSize,
+                    usageType,
+                    employmentType,
                     location,
                 });
             } catch (aiError: any) {
@@ -259,6 +274,10 @@ This position offers competitive compensation, professional growth opportunities
                 industry,
                 seniority,
                 location,
+                employmentType,
+                orgSize,
+                orgStructure,
+                usageType,
                 requirements: generatedJD.requirements,
                 status: 'DRAFT',
                 company: req.user?.company,
@@ -286,6 +305,61 @@ This position offers competitive compensation, professional growth opportunities
         } catch (error) {
             console.error('Generate JD error:', error);
             res.status(500).json({ error: 'Failed to generate job description' });
+        }
+    }
+);
+
+// Upload and Parse JD from file
+router.post(
+    '/upload-jd',
+    upload.single('file'),
+    async (req: AuthRequest, res: Response): Promise<void> => {
+        try {
+            if (!req.file) {
+                res.status(400).json({ error: 'No file uploaded' });
+                return;
+            }
+
+            const parsedText = await parseDocument(req.file.buffer, req.file.mimetype);
+
+            // Use AI to extract structured info
+            let structured = {
+                title: req.file.originalname.replace(/\.[^/.]+$/, ""),
+                industry: 'Other',
+                seniority: 'Mid-level',
+                requirements: { education: [], experience: [], skills: [], certifications: [] }
+            };
+
+            try {
+                const aiRes = await structureJD(parsedText);
+                structured = { ...structured, ...aiRes };
+            } catch (aiErr) {
+                console.warn('AI structuring failed for JD, using defaults');
+            }
+
+            // Create a draft job with the parsed and structured data
+            const job = new Job({
+                title: structured.title,
+                description: parsedText,
+                industry: structured.industry,
+                seniority: structured.seniority,
+                requirements: structured.requirements,
+                status: 'DRAFT',
+                company: req.user?.company,
+                createdBy: req.user?._id,
+            });
+
+            await job.save();
+
+            res.status(201).json({
+                job,
+                parsedText,
+                structured,
+                message: 'Job description parsed and structured as draft'
+            });
+        } catch (error: any) {
+            console.error('JD Upload error:', error);
+            res.status(500).json({ error: error.message || 'Failed to parse job description' });
         }
     }
 );

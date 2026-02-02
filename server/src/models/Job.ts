@@ -18,6 +18,10 @@ export interface IJob extends Document {
     salaryRange?: string;
     coverImage?: string;
     notificationEmail?: string;
+    employmentType?: string;
+    orgSize?: string;
+    orgStructure?: string;
+    usageType?: string;
     requirements?: IRequirements;
     skills?: string[];
     status: JobStatus;
@@ -64,6 +68,22 @@ const jobSchema = new Schema<IJob>(
             type: String,
             trim: true,
             lowercase: true,
+        },
+        employmentType: {
+            type: String,
+            trim: true,
+        },
+        orgSize: {
+            type: String,
+            trim: true,
+        },
+        orgStructure: {
+            type: String,
+            trim: true,
+        },
+        usageType: {
+            type: String,
+            trim: true,
         },
         requirements: {
             education: [String],

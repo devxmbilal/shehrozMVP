@@ -1,59 +1,137 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { jobsApi } from '@/lib/api';
+import {
+    Sparkles,
+    Upload,
+    Download,
+    Edit3,
+    Save,
+    X,
+    Building2,
+    Users,
+    Globe,
+    ArrowLeft,
+    FileText,
+    CheckCircle2
+} from 'lucide-react';
+import SearchableSelect from '@/components/SearchableSelect';
 
 const industries = [
-    'Technology',
+    'Information Technology',
     'Healthcare',
-    'Finance',
-    'Manufacturing',
+    'Finance and Banking',
     'Retail',
+    'Manufacturing',
     'Education',
-    'Marketing',
-    'Legal',
-    'Engineering',
+    'Marketing and Advertising',
+    'Real Estate',
+    'Hospitality',
+    'Management Consulting',
     'Other',
-];
+].sort();
+
+const employmentTypes = ["Permanent", "Contractual", "Freelance", "Part-time", "Internship", "Temporary", "Consultancy"];
 
 const seniorityLevels = [
-    'Entry Level',
-    'Junior',
-    'Mid-Level',
-    'Senior',
-    'Lead',
-    'Manager',
-    'Director',
-    'VP',
-    'C-Level',
+    "Entry-level",
+    "Mid-level",
+    "Senior-level",
+    "Lead/Principal",
+    "Managerial",
+    "Executive (C-Suite/VP)"
 ];
+
+const orgStructures = [
+    "Startup",
+    "Scale-up",
+    "Small-to-Medium Enterprise (SME)",
+    "Multilateral/International Org",
+    "Government/Public Sector",
+    "Large Corporate/Conglomerate"
+];
+
+const orgSizes = [
+    "1-50 employees",
+    "51-200 employees",
+    "201-500 employees",
+    "501-1000 employees",
+    "1000+ employees"
+];
+
+const usageTypes = ["Internal Corporate JD", "External Job Posting"];
+
+const countries = [
+    "Afghanistan", "Albania", "Algeria", "Andorra", "Angola", "Antigua and Barbuda", "Argentina", "Armenia", "Australia", "Austria",
+    "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize", "Benin", "Bhutan", "Bolivia",
+    "Bosnia and Herzegovina", "Botswana", "Brazil", "Brunei", "Bulgaria", "Burkina Faso", "Burundi", "Cabo Verde", "Cambodia",
+    "Cameroon", "Canada", "Central African Republic", "Chad", "Chile", "China", "Colombia", "Comoros", "Congo", "Costa Rica",
+    "Côte d'Ivoire", "Croatia", "Cuba", "Cyprus", "Czechia", "Denmark", "Djibouti", "Dominica", "Dominican Republic", "East Timor",
+    "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Eswatini", "Ethiopia", "Fiji", "Finland",
+    "France", "Gabon", "Gambia", "Georgia", "Germany", "Ghana", "Greece", "Grenada", "Guatemala", "Guinea", "Guinea-Bissau",
+    "Guyana", "Haiti", "Honduras", "Hungary", "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Israel", "Italy",
+    "Jamaica", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kiribati", "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon",
+    "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg", "Madagascar", "Malawi", "Malaysia", "Maldives",
+    "Mali", "Malta", "Marshall Islands", "Mauritania", "Mauritius", "Mexico", "Micronesia", "Moldova", "Monaco", "Mongolia",
+    "Montenegro", "Morocco", "Mozambique", "Myanmar", "Namibia", "Nauru", "Nepal", "Netherlands", "New Zealand", "Nicaragua",
+    "Niger", "Nigeria", "North Korea", "North Macedonia", "Norway", "Oman", "Pakistan", "Palau", "Palestine", "Panama",
+    "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Poland", "Portugal", "Qatar", "Romania", "Russia", "Rwanda",
+    "Saint Kitts and Nevis", "Saint Lucia", "Saint Vincent and the Grenadines", "Samoa", "San Marino", "Sao Tome and Principe",
+    "Saudi Arabia", "Senegal", "Serbia", "Seychelles", "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Solomon Islands",
+    "Somalia", "South Africa", "South Korea", "South Sudan", "Spain", "Sri Lanka", "Sudan", "Suriname", "Sweden", "Switzerland",
+    "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Togo", "Tonga", "Trinidad and Tobago", "Tunisia", "Turkey",
+    "Turkmenistan", "Tuvalu", "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States of America",
+    "Uruguay", "Uzbekistan", "Vanuatu", "Vatican City", "Venezuela", "Vietnam", "Yemen", "Zambia", "Zimbabwe"
+].sort();
 
 export default function CreateJobPage() {
     const router = useRouter();
-    const [step, setStep] = useState<'form' | 'preview'>('form');
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
     const [loading, setLoading] = useState(false);
+    const [isParsing, setIsParsing] = useState(false);
     const [error, setError] = useState('');
+    const [isEditingJD, setIsEditingJD] = useState(false);
+    const [generatedJob, setGeneratedJob] = useState<any>(null);
+    const [jobDescription, setJobDescription] = useState('');
+
     const [formData, setFormData] = useState({
         role: '',
         industry: '',
-        seniority: '',
-        orgType: '',
-        location: '',
+        seniority: 'Mid-level',
+        orgStructure: 'Large Corporate/Conglomerate',
+        orgSize: '501-1000 employees',
+        employmentType: 'Permanent',
+        usageType: 'Internal Corporate JD',
+        country: 'Pakistan',
+        state: '',
+        city: '',
         coverImage: '',
         notificationEmail: '',
     });
-    const [generatedJob, setGeneratedJob] = useState<any>(null);
 
     const handleGenerate = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
         setLoading(true);
 
+        const location = `${formData.city}${formData.city ? ', ' : ''}${formData.state}${formData.state ? ', ' : ''}${formData.country}`;
+
         try {
-            const res = await jobsApi.generateJD(formData);
+            const res = await jobsApi.generateJD({
+                ...formData,
+                location
+            });
             setGeneratedJob(res.data);
-            setStep('preview');
+            setJobDescription(res.data.job.description);
+            setIsEditingJD(false);
+
+            // Smooth scroll to results
+            setTimeout(() => {
+                document.getElementById('intelligence-results')?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
         } catch (err: any) {
             setError(err.response?.data?.error || 'Failed to generate job description');
         } finally {
@@ -61,12 +139,70 @@ export default function CreateJobPage() {
         }
     };
 
+    const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        setIsParsing(true);
+        setError('');
+
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const res = await jobsApi.uploadJD(formData);
+            const { job, parsedText, structured } = res.data;
+
+            setJobDescription(parsedText);
+            setIsEditingJD(true);
+            setGeneratedJob({ job });
+
+            setFormData(prev => ({
+                ...prev,
+                role: structured?.title || job.title.toUpperCase(),
+                industry: structured?.industry || prev.industry,
+                seniority: structured?.seniority || prev.seniority
+            }));
+
+            // Smooth scroll to results
+            setTimeout(() => {
+                document.getElementById('intelligence-results')?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+        } catch (err: any) {
+            setError(err.response?.data?.error || 'Failed to parse file. Please ensure it is a valid document.');
+        } finally {
+            setIsParsing(false);
+        }
+    };
+
+    const handleDownload = () => {
+        if (!jobDescription) return;
+
+        const header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Job Description</title></head><body>";
+        const footer = "</body></html>";
+        const processedContent = jobDescription.replace(/\n/g, '<br>');
+        const sourceHTML = header + `<div style="font-family: 'Times New Roman', Times, serif; font-size: 11pt;">${processedContent}</div>` + footer;
+
+        const blob = new Blob([sourceHTML], { type: 'application/msword' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${formData.role || 'Job'}_Description.doc`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    };
+
     const handlePublish = async (status: 'ACTIVE' | 'DRAFT') => {
         if (!generatedJob) return;
         setLoading(true);
 
         try {
-            await jobsApi.update(generatedJob.job._id, { status });
+            await jobsApi.update(generatedJob.job._id, {
+                status,
+                description: jobDescription
+            });
             router.push(`/jobs/${generatedJob.job._id}`);
         } catch (err: any) {
             setError('Failed to update job status');
@@ -75,192 +211,267 @@ export default function CreateJobPage() {
         }
     };
 
+    const inputClasses = "w-full bg-slate-500/5 border border-slate-500/10 rounded-xl p-3 text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all";
+    const labelClasses = "block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 ml-1";
+
     return (
-        <div className="animate-fadeIn max-w-4xl mx-auto">
+        <div className="animate-fadeIn max-w-6xl mx-auto px-4 pb-20">
             {/* Header */}
-            <div className="mb-10 text-center">
-                <h1 className="text-4xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>
-                    {step === 'form' ? 'Design New Role' : 'Review Vetting Document'}
-                </h1>
-                <p className="opacity-60 mt-2 font-medium italic">
-                    {step === 'form'
-                        ? 'Define your ideal candidate profile and let our AI architect the job description.'
-                        : 'Your professional job description is ready for review and deployment.'}
-                </p>
+            <div className="flex flex-col md:flex-row items-center justify-between gap-6 mb-12">
+                <button onClick={() => router.back()} className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest opacity-40 hover:opacity-100 transition-opacity">
+                    <ArrowLeft className="w-4 h-4" /> Back to Fleet
+                </button>
+                <div className="text-center md:text-right">
+                    <h1 className="text-4xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>
+                        Job Configuration Agent
+                    </h1>
+                    <p className="opacity-60 mt-1 font-medium italic">Architect your requirements using high-resolution intelligence</p>
+                </div>
             </div>
 
             {error && (
-                <div className="bg-red-500/10 border border-red-500/20 text-red-500 px-6 py-4 rounded-2xl mb-8 font-bold text-xs uppercase tracking-widest animate-shake">
-                    {error}
+                <div className="bg-red-500/10 border border-red-500/20 text-red-500 px-6 py-4 rounded-2xl mb-8 font-bold text-xs uppercase tracking-widest animate-shake flex items-center gap-3">
+                    <X className="w-5 h-5" /> {error}
                 </div>
             )}
 
-            {step === 'form' ? (
-                <form onSubmit={handleGenerate} className="card shadow-2xl p-10">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div className="md:col-span-2">
-                            <label className="input-label mb-2">Target Job Title</label>
-                            <input
-                                type="text"
-                                value={formData.role}
-                                onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                                className="input py-4 font-bold"
-                                placeholder="e.g. Principal Product Designer"
-                                required
-                            />
-                        </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                {/* Left Column: Form */}
+                <div className="lg:col-span-5 space-y-6">
+                    <div className="card shadow-2xl p-8 border-none bg-slate-500/[0.02]">
+                        <h2 className="text-lg font-black uppercase tracking-tight mb-8 flex items-center gap-3">
+                            <div className="w-1.5 h-6 bg-blue-600 rounded-full"></div>
+                            Parameters Selection
+                        </h2>
 
-                        <div>
-                            <label className="input-label mb-2">Industry Sector</label>
-                            <select
-                                value={formData.industry}
-                                onChange={(e) => setFormData({ ...formData, industry: e.target.value })}
-                                className="input py-4 font-bold"
-                                required
-                            >
-                                <option value="">Select industry</option>
-                                {industries.map((ind) => (
-                                    <option key={ind} value={ind}>
-                                        {ind}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                        <form onSubmit={handleGenerate} className="space-y-6">
+                            <div className="grid grid-cols-1 gap-6">
+                                <div>
+                                    <label className={labelClasses}>Position Title</label>
+                                    <input
+                                        type="text"
+                                        value={formData.role}
+                                        onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                                        className={inputClasses}
+                                        placeholder="E.G., SOFTWARE ARCHITECT"
+                                        required
+                                    />
+                                </div>
 
-                        <div>
-                            <label className="input-label mb-2">Desired Seniority</label>
-                            <select
-                                value={formData.seniority}
-                                onChange={(e) => setFormData({ ...formData, seniority: e.target.value })}
-                                className="input py-4 font-bold"
-                                required
-                            >
-                                <option value="">Select seniority</option>
-                                {seniorityLevels.map((level) => (
-                                    <option key={level} value={level}>
-                                        {level}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="space-y-1">
+                                        <SearchableSelect
+                                            label="Sector / Domain"
+                                            options={industries}
+                                            value={formData.industry}
+                                            onChange={(val: string) => setFormData({ ...formData, industry: val })}
+                                            placeholder="Select Sector"
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <SearchableSelect
+                                            label="Seniority Level"
+                                            options={seniorityLevels}
+                                            value={formData.seniority}
+                                            onChange={(val: string) => setFormData({ ...formData, seniority: val })}
+                                            placeholder="Select Level"
+                                        />
+                                    </div>
+                                </div>
 
-                        <div>
-                            <label className="input-label mb-2">Organization Structure</label>
-                            <input
-                                type="text"
-                                value={formData.orgType}
-                                onChange={(e) => setFormData({ ...formData, orgType: e.target.value })}
-                                className="input py-4 font-bold"
-                                placeholder="e.g. High-Growth Startup"
-                            />
-                        </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="space-y-1">
+                                        <SearchableSelect
+                                            label="Employment Type"
+                                            options={employmentTypes}
+                                            value={formData.employmentType}
+                                            onChange={(val: string) => setFormData({ ...formData, employmentType: val })}
+                                            placeholder="Select type"
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <SearchableSelect
+                                            label="Structure"
+                                            options={orgStructures}
+                                            value={formData.orgStructure}
+                                            onChange={(val: string) => setFormData({ ...formData, orgStructure: val })}
+                                            placeholder="Select structure"
+                                        />
+                                    </div>
+                                </div>
 
-                        <div>
-                            <label className="input-label mb-2">Workplace Location</label>
-                            <input
-                                type="text"
-                                value={formData.location}
-                                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                                className="input py-4 font-bold"
-                                placeholder="e.g. Hybrid / London, UK"
-                            />
-                        </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="space-y-1">
+                                        <SearchableSelect
+                                            label="Org Size"
+                                            options={orgSizes}
+                                            value={formData.orgSize}
+                                            onChange={(val: string) => setFormData({ ...formData, orgSize: val })}
+                                            placeholder="Select size"
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <SearchableSelect
+                                            label="Usage Protocol"
+                                            options={usageTypes}
+                                            value={formData.usageType}
+                                            onChange={(val: string) => setFormData({ ...formData, usageType: val })}
+                                            placeholder="Select protocol"
+                                        />
+                                    </div>
+                                </div>
 
-                        <div className="md:col-span-2">
-                            <label className="input-label mb-2">
-                                Job Cover Image URL <span className="text-slate-400 text-[9px]">(Optional)</span>
-                            </label>
-                            <input
-                                type="url"
-                                value={formData.coverImage}
-                                onChange={(e) => setFormData({ ...formData, coverImage: e.target.value })}
-                                className="input py-4 font-bold"
-                                placeholder="e.g. https://example.com/job-banner.jpg"
-                            />
-                            <p className="text-[10px] opacity-40 mt-2">Add an image URL to display with your job posting</p>
-                        </div>
-
-                        <div className="md:col-span-2">
-                            <label className="input-label mb-2">
-                                Notification Email <span className="text-slate-400 text-[9px]">(Optional)</span>
-                            </label>
-                            <input
-                                type="email"
-                                value={formData.notificationEmail}
-                                onChange={(e) => setFormData({ ...formData, notificationEmail: e.target.value })}
-                                className="input py-4 font-bold"
-                                placeholder="e.g. hr@yourcompany.com"
-                            />
-                            <p className="text-[10px] opacity-40 mt-2">Receive email notifications when candidates apply for this job</p>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row justify-end gap-4 mt-12 pt-8 border-t" style={{ borderColor: 'var(--surface-border)' }}>
-                        <button type="button" onClick={() => router.back()} className="btn btn-secondary px-8 font-black uppercase text-[10px]">
-                            Discard
-                        </button>
-                        <button type="submit" disabled={loading} className="btn btn-primary px-8 font-black uppercase text-[10px] shadow-xl shadow-blue-600/20">
-                            {loading ? (
-                                <span className="flex items-center gap-2">
-                                    <span className="animate-spin">⟳</span>
-                                    AI Architect at work...
-                                </span>
-                            ) : (
-                                <>✨ Architect Role Description</>
-                            )}
-                        </button>
-                    </div>
-                </form>
-            ) : (
-                <div className="space-y-8">
-                    {/* Preview Card */}
-                    <div className="card shadow-2xl p-10">
-                        <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
-                            <div>
-                                <h2 className="text-3xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>{generatedJob?.job.title}</h2>
-                                <div className="flex gap-2 mt-4 flex-wrap">
-                                    <span className="text-[10px] font-black px-2 py-1 rounded bg-slate-500/5 opacity-60 uppercase">{generatedJob?.job.industry}</span>
-                                    <span className="text-[10px] font-black px-2 py-1 rounded bg-slate-500/5 opacity-60 uppercase">{generatedJob?.job.seniority}</span>
-                                    {generatedJob?.job.location && (
-                                        <span className="text-[10px] font-black px-2 py-1 rounded bg-slate-500/5 opacity-60 uppercase">{generatedJob?.job.location}</span>
-                                    )}
+                                <div className="p-4 bg-slate-500/5 rounded-2xl border border-slate-500/10 space-y-4">
+                                    <label className={labelClasses}>Base Location</label>
+                                    <div className="grid grid-cols-1 gap-3">
+                                        <SearchableSelect
+                                            options={countries}
+                                            value={formData.country}
+                                            onChange={(val: string) => setFormData({ ...formData, country: val })}
+                                            placeholder="Select Country"
+                                        />
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <input
+                                                type="text"
+                                                value={formData.state}
+                                                onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                                                placeholder="State/Prov"
+                                                className={`${inputClasses} text-xs`}
+                                            />
+                                            <input
+                                                type="text"
+                                                value={formData.city}
+                                                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                                                placeholder="City"
+                                                className={`${inputClasses} text-xs`}
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                            <span className="badge badge-warning text-[10px] font-black py-2 px-4 shadow-lg shadow-yellow-500/10 uppercase">Draft Mode</span>
-                        </div>
 
-                        <div className="prose max-w-none">
-                            <pre className="whitespace-pre-wrap p-8 rounded-2xl text-base font-medium leading-relaxed font-sans shadow-inner border"
-                                style={{ background: 'var(--surface-hover)', borderColor: 'var(--surface-border)', color: 'var(--text)' }}>
-                                {generatedJob?.job.description}
-                            </pre>
-                        </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex flex-col sm:flex-row justify-between items-center gap-6 p-6 rounded-2xl bg-slate-500/5">
-                        <button onClick={() => setStep('form')} className="btn btn-secondary font-black uppercase text-[10px] tracking-widest">
-                            ← Refine Details
-                        </button>
-                        <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-                            <button
-                                onClick={() => handlePublish('DRAFT')}
-                                disabled={loading}
-                                className="btn btn-ghost font-black uppercase text-[10px] tracking-widest border border-slate-500/10"
-                            >
-                                Store as Draft
-                            </button>
-                            <button
-                                onClick={() => handlePublish('ACTIVE')}
-                                disabled={loading}
-                                className="btn btn-primary font-black uppercase text-[10px] tracking-widest shadow-xl shadow-blue-600/20 px-8"
-                            >
-                                🚀 Deploy Post
-                            </button>
-                        </div>
+                            <div className="flex flex-col sm:flex-row gap-4 pt-6">
+                                <button
+                                    type="submit"
+                                    disabled={loading}
+                                    className="flex-1 btn btn-primary py-6 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-blue-600/20 flex items-center justify-center gap-2"
+                                >
+                                    {loading ? (
+                                        <>
+                                            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                            Generating...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Sparkles className="w-4 h-4" /> Architect Analysis
+                                        </>
+                                    )}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    disabled={isParsing}
+                                    className="btn btn-secondary px-6 font-black uppercase text-[10px] flex items-center gap-2"
+                                >
+                                    <Upload className="w-4 h-4" /> Upload
+                                </button>
+                                <input
+                                    type="file"
+                                    ref={fileInputRef}
+                                    onChange={handleFileUpload}
+                                    accept=".txt,.md,.pdf,.doc,.docx"
+                                    className="hidden"
+                                />
+                            </div>
+                        </form>
                     </div>
                 </div>
-            )}
+
+                {/* Right Column: Output */}
+                <div id="intelligence-results" className="lg:col-span-7 space-y-6">
+                    <div className="card shadow-2xl p-8 border-none min-h-[600px] flex flex-col bg-slate-500/[0.02]">
+                        <div className="flex items-center justify-between mb-8">
+                            <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-3">
+                                <div className="w-1.5 h-6 bg-emerald-500 rounded-full"></div>
+                                Intelligence Results
+                            </h2>
+                            {jobDescription && (
+                                <button onClick={handleDownload} className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-blue-600 hover:opacity-70 transition-opacity">
+                                    <Download className="w-4 h-4" /> Export (.doc)
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="flex-grow flex flex-col relative group">
+                            <textarea
+                                value={jobDescription}
+                                onChange={(e) => setJobDescription(e.target.value)}
+                                readOnly={!isEditingJD}
+                                placeholder="Intelligence output will materialize here after parameters are finalized..."
+                                className={`w-full flex-grow rounded-2xl p-8 text-sm leading-relaxed font-medium transition-all resize-none shadow-inner border ${isEditingJD
+                                    ? 'bg-white dark:bg-slate-900 border-blue-500 ring-4 ring-blue-500/10'
+                                    : 'bg-slate-500/5 border-transparent'
+                                    }`}
+                                style={{
+                                    fontFamily: formData.usageType === 'External Job Posting' ? 'inherit' : "'Courier New', Courier, monospace",
+                                    color: 'var(--text)'
+                                }}
+                            />
+
+                            {!jobDescription && (
+                                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-20">
+                                    <FileText className="w-16 h-16 mb-4" />
+                                    <p className="text-[10px] font-black uppercase tracking-widest">Awaiting Simulation</p>
+                                </div>
+                            )}
+
+                            {jobDescription && (
+                                <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    {isEditingJD ? (
+                                        <div className="flex gap-2">
+                                            <button onClick={() => setIsEditingJD(false)} className="p-2 bg-slate-800 text-white rounded-lg shadow-lg hover:scale-110 transition-transform">
+                                                <X className="w-4 h-4" />
+                                            </button>
+                                            <button onClick={() => setIsEditingJD(false)} className="p-2 bg-blue-600 text-white rounded-lg shadow-lg hover:scale-110 transition-transform">
+                                                <CheckCircle2 className="w-4 h-4" />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <button onClick={() => setIsEditingJD(true)} className="p-2 bg-slate-800/80 backdrop-blur-md text-white rounded-lg shadow-lg hover:scale-110 transition-transform border border-white/10">
+                                            <Edit3 className="w-4 h-4" />
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        {jobDescription && (
+                            <div className="mt-10 pt-8 border-t border-slate-500/10 flex flex-col sm:flex-row items-center justify-between gap-6">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-40">Ready for Deployment</span>
+                                </div>
+                                <div className="flex gap-4 w-full sm:w-auto">
+                                    <button
+                                        onClick={() => handlePublish('DRAFT')}
+                                        disabled={loading}
+                                        className="flex-1 sm:flex-none px-6 py-4 rounded-xl border border-slate-500/10 text-[10px] font-black uppercase tracking-widest hover:bg-slate-500/5 transition-colors"
+                                    >
+                                        Store Draft
+                                    </button>
+                                    <button
+                                        onClick={() => handlePublish('ACTIVE')}
+                                        disabled={loading}
+                                        className="flex-1 sm:flex-none px-10 py-4 rounded-xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest shadow-xl shadow-blue-600/20 hover:scale-[1.02] transition-transform"
+                                    >
+                                        🚀 Deploy Archive
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
         </div>
     );
 }

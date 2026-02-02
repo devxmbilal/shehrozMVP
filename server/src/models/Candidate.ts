@@ -11,11 +11,33 @@ export type CandidateStage =
 export type CandidateSource = 'linkedin' | 'email' | 'manual' | 'referral' | 'job-board';
 
 export interface IAIAnalysis {
-    experienceMatch?: string;
-    skillsGap?: string;
-    achievements?: string[];
-    softSkills?: string;
-    education?: string;
+    experienceMatch?: string; // Legacy
+    skillsGap?: string; // Legacy
+    achievements?: string[]; // Legacy
+    softSkills?: string; // Legacy
+    education?: string; // Legacy
+
+    // Rich Evaluation (Sync from SAHROS)
+    dimensionScores?: {
+        technicalFit: { score: number; justification: string };
+        experienceQuality: { score: number; justification: string };
+        culturalFit: { score: number; justification: string };
+    };
+
+    crossFunctionalAnalysis?: {
+        isPivot: boolean;
+        transferableSkills: string[];
+        analysis: string;
+    };
+
+    structuredAnalysis?: {
+        experienceRelevance: string;
+        technicalSkillsMatch: Array<{ skill: string; proficiency: string }>;
+        achievementsAndImpact: string;
+        softSkills: string[];
+        potentialRedFlags: string[];
+    };
+
     // CV Match Analysis
     matchScore?: number;
     skillsMatched?: string[];
@@ -144,6 +166,29 @@ const candidateSchema = new Schema<ICandidate>(
             achievements: [String],
             softSkills: String,
             education: String,
+
+            // Rich Evaluation
+            dimensionScores: {
+                technicalFit: { score: Number, justification: String },
+                experienceQuality: { score: Number, justification: String },
+                culturalFit: { score: Number, justification: String },
+            },
+            crossFunctionalAnalysis: {
+                isPivot: Boolean,
+                transferableSkills: [String],
+                analysis: String,
+            },
+            structuredAnalysis: {
+                experienceRelevance: String,
+                technicalSkillsMatch: [{
+                    skill: String,
+                    proficiency: String
+                }],
+                achievementsAndImpact: String,
+                softSkills: [String],
+                potentialRedFlags: [String],
+            },
+
             // CV Match Analysis
             matchScore: { type: Number, min: 0, max: 100 },
             skillsMatched: [String],
