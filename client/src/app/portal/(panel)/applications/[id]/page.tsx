@@ -26,6 +26,8 @@ interface Application {
     _id: string;
     name: string;
     stage: string;
+    email?: string;
+    phone?: string;
     createdAt: string;
     cvUrl: string;
     job: {
@@ -205,10 +207,10 @@ export default function ApplicationDetailsPage() {
                                     return (
                                         <div key={stage.id} className="flex gap-6 relative group">
                                             <div className={`relative z-10 w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 ${isCurrent
-                                                    ? 'bg-blue-600 text-white scale-110 shadow-2xl shadow-blue-600/40 ring-4 ring-blue-600/10'
-                                                    : isActive
-                                                        ? 'bg-green-600/10 text-green-600'
-                                                        : 'bg-slate-500/10 text-slate-400 opacity-40'
+                                                ? 'bg-blue-600 text-white scale-110 shadow-2xl shadow-blue-600/40 ring-4 ring-blue-600/10'
+                                                : isActive
+                                                    ? 'bg-green-600/10 text-green-600'
+                                                    : 'bg-slate-500/10 text-slate-400 opacity-40'
                                                 }`}>
                                                 {isActive ? <CheckCircle className="w-6 h-6" /> : <StageIcon className="w-6 h-6" />}
 
