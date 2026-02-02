@@ -53,11 +53,20 @@ export interface Candidate {
     compatibilityScore?: number;
     executiveSummary?: string;
     aiAnalysis?: {
-        experienceMatch: string;
-        skillsGap: string;
-        achievements: string[];
-        softSkills: string;
-        education: string;
+        experienceMatch?: string;
+        skillsGap?: string;
+        achievements?: string[];
+        softSkills?: string;
+        education?: string;
+        // CV Match Analysis
+        matchScore?: number;
+        skillsMatched?: string[];
+        skillsMissing?: string[];
+        aiSummary?: string;
+        strengths?: string[];
+        concerns?: string[];
+        recommendation?: 'EXCELLENT' | 'GOOD' | 'FAIR' | 'LOW';
+        analyzedAt?: string;
     };
     redFlags?: string[];
     suggestedQuestions?: {

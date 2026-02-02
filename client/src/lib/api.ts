@@ -186,9 +186,6 @@ export const assessmentApi = {
     getAll: () => api.get('/assessment/all'),
     getJobResults: (jobId: string) => api.get(`/assessment/job/${jobId}/results`),
 
-    // Legacy methods for candidate assessment page
-    getQuestions: () => api.get('/assessment/questions'),
-    submit: (answers: Record<string, number>) => api.post('/assessment/submit', { answers }),
 
     // Round 1
     submitRound1: (id: string, answers: Record<string, number>) =>

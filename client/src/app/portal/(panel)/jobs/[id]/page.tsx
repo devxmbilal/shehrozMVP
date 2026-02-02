@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Building2, MapPin, Clock, Briefcase, Check, Send } from 'lucide-react';
+import { ArrowLeft, Building2, MapPin, Clock, Briefcase, Check, Send, X, Upload, FileText, User, Mail, Phone, Sparkles, CheckCircle } from 'lucide-react';
 
 interface Job {
     _id: string;
@@ -17,6 +17,7 @@ interface Job {
         experience?: string[];
         education?: string[];
     };
+    skills?: string[];
     aiGeneratedQuestions?: string[];
     createdAt: string;
     company: {
@@ -27,22 +28,53 @@ interface Job {
     };
 }
 
+interface ApplicationResult {
+    applicationId: string;
+    jobTitle: string;
+    companyName: string;
+    status: string;
+}
+
 export default function JobDetailsPage() {
     const params = useParams();
     const router = useRouter();
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
     const [job, setJob] = useState<Job | null>(null);
     const [loading, setLoading] = useState(true);
+    const [showApplyModal, setShowApplyModal] = useState(false);
     const [applying, setApplying] = useState(false);
     const [applied, setApplied] = useState(false);
     const [error, setError] = useState('');
-    const [coverLetter, setCoverLetter] = useState('');
+    const [applicationResult, setApplicationResult] = useState<ApplicationResult | null>(null);
+
+    // Form fields
+    const [formData, setFormData] = useState({
+        name: '',
+        email: '',
+        phone: '',
+        coverLetter: ''
+    });
+    const [cvFile, setCvFile] = useState<File | null>(null);
 
     useEffect(() => {
         const fetchJob = async () => {
             try {
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/candidate/jobs/${params.id}`);
+                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/public/jobs/${params.id}`);
                 const data = await res.json();
                 setJob(data.job);
+
+                // Pre-fill from local storage if logged in
+                const userData = localStorage.getItem('candidateUser');
+                if (userData) {
+                    const user = JSON.parse(userData);
+                    setFormData(prev => ({
+                        ...prev,
+                        name: user.name || '',
+                        email: user.email || '',
+                        phone: user.phone || ''
+                    }));
+                }
             } catch (error) {
                 console.error('Failed to fetch job:', error);
             } finally {
@@ -52,33 +84,71 @@ export default function JobDetailsPage() {
         fetchJob();
     }, [params.id]);
 
-    const handleApply = async () => {
-        setApplying(true);
-        setError('');
-
-        try {
-            const token = localStorage.getItem('candidateToken');
-            if (!token) {
-                router.push('/portal');
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            // Check file type
+            const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+            if (!allowedTypes.includes(file.type)) {
+                setError('Please upload a PDF, DOC, or DOCX file');
                 return;
             }
+            // Check file size (max 10MB)
+            if (file.size > 10 * 1024 * 1024) {
+                setError('File size must be less than 10MB');
+                return;
+            }
+            setCvFile(file);
+            setError('');
+        }
+    };
 
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/candidate/jobs/${params.id}/apply`, {
+    const handleApply = async () => {
+        setError('');
+
+        // Validation
+        if (!formData.name.trim()) {
+            setError('Please enter your full name');
+            return;
+        }
+        if (!formData.email.trim() || !formData.email.includes('@')) {
+            setError('Please enter a valid email address');
+            return;
+        }
+        if (!cvFile) {
+            setError('Please upload your CV/Resume');
+            return;
+        }
+
+        setApplying(true);
+
+        try {
+            const submitData = new FormData();
+            submitData.append('name', formData.name.trim());
+            submitData.append('email', formData.email.trim());
+            submitData.append('phone', formData.phone.trim());
+            submitData.append('coverLetter', formData.coverLetter.trim());
+            submitData.append('cv', cvFile);
+
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/public/jobs/${params.id}/apply`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ coverLetter }),
+                body: submitData,
             });
 
             const data = await res.json();
 
             if (!res.ok) {
-                throw new Error(data.error || 'Failed to apply');
+                throw new Error(data.error || 'Failed to submit application');
             }
 
+            setApplicationResult({
+                applicationId: data.data.applicationId,
+                jobTitle: data.data.jobTitle,
+                companyName: data.data.companyName,
+                status: data.data.status
+            });
             setApplied(true);
+            setShowApplyModal(false);
         } catch (err: any) {
             setError(err.message);
         } finally {
@@ -112,6 +182,36 @@ export default function JobDetailsPage() {
                 <ArrowLeft className="w-4 h-4" />
                 Back to Jobs
             </button>
+
+            {/* Success Message */}
+            {applied && applicationResult && (
+                <div className="mb-8 p-8 rounded-3xl bg-gradient-to-r from-emerald-500/10 via-green-500/10 to-teal-500/10 border-2 border-emerald-300/50 dark:border-emerald-700/50 relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-emerald-500/20 to-teal-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+
+                    <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
+                        <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-2xl shadow-emerald-500/30 shrink-0">
+                            <CheckCircle className="w-10 h-10 text-white" />
+                        </div>
+                        <div className="flex-1 text-center md:text-left">
+                            <h2 className="text-2xl font-black uppercase tracking-tight bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent mb-2">
+                                Application Submitted! 🎉
+                            </h2>
+                            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-xl leading-relaxed mb-3">
+                                Your application for <strong>{applicationResult.jobTitle}</strong> at <strong>{applicationResult.companyName}</strong> has been received.
+                            </p>
+                            <div className="flex flex-wrap gap-3">
+                                <span className="px-4 py-2 rounded-xl bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-black uppercase tracking-widest">
+                                    ID: {applicationResult.applicationId}
+                                </span>
+                                <span className="px-4 py-2 rounded-xl bg-blue-500/20 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-center gap-2">
+                                    <Sparkles className="w-3 h-3" />
+                                    AI analyzing your profile...
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Main Content */}
@@ -212,64 +312,232 @@ export default function JobDetailsPage() {
                     )}
                 </div>
 
-                {/* Sidebar - Apply */}
+                {/* Sidebar - Apply Button */}
                 <div className="space-y-6">
-                    <div className="card shadow-2xl p-8 border-none bg-blue-600/[0.03] sticky top-6">
+                    <div className="card shadow-2xl p-8 border-none bg-gradient-to-br from-blue-600/5 to-purple-600/5 sticky top-6">
                         {applied ? (
                             <div className="text-center">
                                 <div className="w-16 h-16 rounded-full bg-green-600/20 flex items-center justify-center mx-auto mb-6">
                                     <Check className="w-8 h-8 text-green-600" />
                                 </div>
                                 <h3 className="text-lg font-black uppercase tracking-tight text-green-600 mb-2">Applied!</h3>
-                                <p className="text-[10px] font-bold opacity-60 mb-6">Your application has been submitted successfully.</p>
+                                <p className="text-[10px] font-bold opacity-60 mb-6">Your application is being reviewed by AI.</p>
                                 <button
                                     onClick={() => router.push('/portal/applications')}
                                     className="btn btn-secondary w-full"
                                 >
-                                    View Applications
+                                    View My Applications
                                 </button>
                             </div>
                         ) : (
-                            <>
-                                <h3 className="text-lg font-black uppercase tracking-tight mb-6" style={{ color: 'var(--text)' }}>Apply Now</h3>
-
-                                {error && (
-                                    <div className="mb-6 p-4 bg-red-600/10 border border-red-600/30 rounded-xl">
-                                        <p className="text-red-600 text-xs font-bold">{error}</p>
-                                    </div>
-                                )}
-
-                                <div className="mb-6">
-                                    <label className="input-label text-[9px] tracking-[0.3em] opacity-40">Cover Letter (Optional)</label>
-                                    <textarea
-                                        value={coverLetter}
-                                        onChange={(e) => setCoverLetter(e.target.value)}
-                                        className="input h-32 resize-none"
-                                        placeholder="Tell us why you're a great fit..."
-                                    />
+                            <div className="text-center">
+                                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center mx-auto mb-6 shadow-xl shadow-blue-600/30">
+                                    <Briefcase className="w-8 h-8 text-white" />
                                 </div>
+                                <h3 className="text-lg font-black uppercase tracking-tight mb-2" style={{ color: 'var(--text)' }}>
+                                    Interested?
+                                </h3>
+                                <p className="text-xs opacity-60 mb-6">Submit your application and let AI match you!</p>
 
                                 <button
-                                    onClick={handleApply}
-                                    disabled={applying}
-                                    className="w-full p-4 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white font-black uppercase text-[10px] tracking-widest shadow-xl shadow-blue-600/20 hover:scale-[1.02] transition-transform disabled:opacity-50 flex items-center justify-center gap-3"
+                                    onClick={() => setShowApplyModal(true)}
+                                    className="w-full p-4 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white font-black uppercase text-[10px] tracking-widest shadow-xl shadow-blue-600/20 hover:scale-[1.02] transition-transform flex items-center justify-center gap-3"
                                 >
-                                    {applying ? 'Submitting...' : (
-                                        <>
-                                            <Send className="w-4 h-4" />
-                                            Submit Application
-                                        </>
-                                    )}
+                                    <Send className="w-4 h-4" />
+                                    Apply Now
                                 </button>
 
                                 <p className="text-[9px] font-bold opacity-40 text-center mt-4">
-                                    Your profile and resume will be shared with the employer
+                                    🤖 AI will analyze your profile
                                 </p>
-                            </>
+                            </div>
                         )}
                     </div>
                 </div>
             </div>
+
+            {/* Apply Modal - Premium Design */}
+            {showApplyModal && (
+                <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-fadeIn">
+                    {/* Close button outside modal - Always visible */}
+                    <button
+                        onClick={() => setShowApplyModal(false)}
+                        className="absolute top-6 right-6 p-3 bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-sm transition-all z-[60] group"
+                    >
+                        <X className="w-6 h-6 text-white group-hover:rotate-90 transition-transform" />
+                    </button>
+
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden relative animate-scaleIn">
+                        {/* 1. Header Section - Fixed at top */}
+                        <div className="relative shrink-0 overflow-hidden">
+                            {/* Decorative gradient background */}
+                            <div className="absolute top-0 left-0 w-full h-[140px] bg-gradient-to-br from-blue-600 via-purple-600 to-pink-500 opacity-100"></div>
+                            <div className="absolute top-0 left-0 w-full h-[140px] bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4xIj48cGF0aCBkPSJNMzYgMzRWMGgydjM0aDM2djJIMzh2MjRoLTJ2LTI0SDB2LTJoMzZ6Ii8+PC9nPjwvZz48L3N2Zz4=')] opacity-20"></div>
+
+                            {/* Modal Header content */}
+                            <div className="relative z-10 p-6 pt-8 text-white text-center">
+                                <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center mx-auto mb-3 shadow-2xl border border-white/20">
+                                    <Sparkles className="w-8 h-8 text-white" />
+                                </div>
+                                <h2 className="text-xl font-black uppercase tracking-tight">Apply Now</h2>
+                                <p className="text-white/80 text-xs font-medium">{job.title} • {job.company?.name}</p>
+                            </div>
+                        </div>
+
+                        {/* 2. Scrollable Content Section */}
+                        <div className="flex-1 overflow-y-auto px-6 py-4 custom-scrollbar">
+                            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6 border border-slate-100 dark:border-slate-700 mt-2">
+                                {error && (
+                                    <div className="mb-5 p-4 bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 rounded-r-xl">
+                                        <p className="text-red-600 dark:text-red-400 text-sm font-semibold">{error}</p>
+                                    </div>
+                                )}
+
+                                <div className="space-y-5">
+                                    {/* Name */}
+                                    <div className="group">
+                                        <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-2 mb-2">
+                                            <div className="w-6 h-6 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                                                <User className="w-3.5 h-3.5 text-blue-600" />
+                                            </div>
+                                            Full Name <span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={formData.name}
+                                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                            className="w-full p-4 rounded-xl border-2 font-medium bg-slate-50 dark:bg-slate-700 border-slate-200 dark:border-slate-600 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all text-slate-800 dark:text-white"
+                                            placeholder="Enter your full name"
+                                        />
+                                    </div>
+
+                                    {/* Email */}
+                                    <div className="group">
+                                        <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-2 mb-2">
+                                            <div className="w-6 h-6 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                                                <Mail className="w-3.5 h-3.5 text-purple-600" />
+                                            </div>
+                                            Email Address <span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            type="email"
+                                            value={formData.email}
+                                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                            className="w-full p-4 rounded-xl border-2 font-medium bg-slate-50 dark:bg-slate-700 border-slate-200 dark:border-slate-600 focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 outline-none transition-all text-slate-800 dark:text-white"
+                                            placeholder="your.email@example.com"
+                                        />
+                                    </div>
+
+                                    {/* Phone */}
+                                    <div className="group">
+                                        <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-2 mb-2">
+                                            <div className="w-6 h-6 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                                                <Phone className="w-3.5 h-3.5 text-green-600" />
+                                            </div>
+                                            Phone Number
+                                        </label>
+                                        <input
+                                            type="tel"
+                                            value={formData.phone}
+                                            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                                            className="w-full p-4 rounded-xl border-2 font-medium bg-slate-50 dark:bg-slate-700 border-slate-200 dark:border-slate-600 focus:border-green-500 focus:ring-4 focus:ring-green-500/10 outline-none transition-all text-slate-800 dark:text-white"
+                                            placeholder="+92 300 1234567"
+                                        />
+                                    </div>
+
+                                    {/* CV Upload */}
+                                    <div className="group">
+                                        <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-2 mb-2">
+                                            <div className="w-6 h-6 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+                                                <FileText className="w-3.5 h-3.5 text-orange-600" />
+                                            </div>
+                                            Upload CV / Resume <span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            ref={fileInputRef}
+                                            type="file"
+                                            accept=".pdf,.doc,.docx"
+                                            onChange={handleFileChange}
+                                            className="hidden"
+                                        />
+                                        <div
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className={`w-full p-5 rounded-xl border-2 border-dashed cursor-pointer transition-all hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/10 ${cvFile
+                                                ? 'border-green-400 bg-green-50 dark:bg-green-900/20'
+                                                : 'border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700'
+                                                }`}
+                                        >
+                                            <div className="flex items-center gap-4">
+                                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${cvFile ? 'bg-green-100 dark:bg-green-800' : 'bg-slate-200 dark:bg-slate-600'
+                                                    }`}>
+                                                    {cvFile ? (
+                                                        <CheckCircle className="w-6 h-6 text-green-600" />
+                                                    ) : (
+                                                        <Upload className="w-6 h-6 text-slate-400" />
+                                                    )}
+                                                </div>
+                                                <div className="flex-1">
+                                                    {cvFile ? (
+                                                        <>
+                                                            <p className="font-bold text-green-700 dark:text-green-400 text-sm">{cvFile.name}</p>
+                                                            <p className="text-xs text-slate-500 mt-1">Click to change file</p>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <p className="font-bold text-slate-700 dark:text-slate-300 text-sm">Click to upload your CV</p>
+                                                            <p className="text-xs text-slate-500 mt-1">PDF, DOC, DOCX (Max 10MB)</p>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Cover Letter (Optional) */}
+                                    <div className="group">
+                                        <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-2 mb-2">
+                                            <div className="w-6 h-6 rounded-lg bg-pink-100 dark:bg-pink-900/30 flex items-center justify-center">
+                                                <FileText className="w-3.5 h-3.5 text-pink-600" />
+                                            </div>
+                                            Cover Letter <span className="text-slate-400 text-[10px]">(Optional)</span>
+                                        </label>
+                                        <textarea
+                                            value={formData.coverLetter}
+                                            onChange={(e) => setFormData({ ...formData, coverLetter: e.target.value })}
+                                            className="w-full p-4 rounded-xl border-2 font-medium bg-slate-50 dark:bg-slate-700 border-slate-200 dark:border-slate-600 focus:border-pink-500 focus:ring-4 focus:ring-pink-500/10 outline-none transition-all h-24 resize-none text-slate-800 dark:text-white"
+                                            placeholder="Why are you the perfect fit for this role?"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 3. Footer Section - Fixed at bottom */}
+                        <div className="shrink-0 p-6 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-700">
+                            <button
+                                onClick={handleApply}
+                                disabled={applying}
+                                className="w-full p-4 rounded-xl bg-gradient-to-r from-blue-600 via-purple-600 to-pink-500 text-white font-bold uppercase text-sm tracking-wide shadow-xl shadow-purple-500/20 hover:shadow-purple-500/40 hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-3"
+                            >
+                                {applying ? (
+                                    <>
+                                        <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+                                        <span>Submitting Application...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Sparkles className="w-5 h-5" />
+                                        <span>Submit Application</span>
+                                    </>
+                                )}
+                            </button>
+                            <p className="text-center text-[10px] text-slate-500 font-bold mt-3 uppercase tracking-widest flex items-center justify-center gap-2">
+                                <span className="bg-blue-100 dark:bg-blue-900/30 p-1 rounded">🤖</span> Instant AI Profile Analysis
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

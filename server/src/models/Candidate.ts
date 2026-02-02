@@ -16,6 +16,15 @@ export interface IAIAnalysis {
     achievements?: string[];
     softSkills?: string;
     education?: string;
+    // CV Match Analysis
+    matchScore?: number;
+    skillsMatched?: string[];
+    skillsMissing?: string[];
+    aiSummary?: string;
+    strengths?: string[];
+    concerns?: string[];
+    recommendation?: 'EXCELLENT' | 'GOOD' | 'FAIR' | 'LOW';
+    analyzedAt?: Date;
 }
 
 export interface ISuggestedQuestions {
@@ -135,6 +144,18 @@ const candidateSchema = new Schema<ICandidate>(
             achievements: [String],
             softSkills: String,
             education: String,
+            // CV Match Analysis
+            matchScore: { type: Number, min: 0, max: 100 },
+            skillsMatched: [String],
+            skillsMissing: [String],
+            aiSummary: String,
+            strengths: [String],
+            concerns: [String],
+            recommendation: {
+                type: String,
+                enum: ['EXCELLENT', 'GOOD', 'FAIR', 'LOW']
+            },
+            analyzedAt: Date,
         },
         redFlags: [String],
         suggestedQuestions: {

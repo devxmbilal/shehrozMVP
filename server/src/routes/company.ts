@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { body } from 'express-validator';
 import multer from 'multer';
-import { Company } from '../models';
+import { Company, Job, User, Candidate } from '../models';
 import { authMiddleware, AuthRequest, adminAndAbove } from '../middleware/auth';
 import { logActivity } from '../utils/logger';
 
@@ -10,7 +10,7 @@ const upload = multer({ storage: multer.memoryStorage() });
 
 router.use(authMiddleware);
 
-// ... keep Get company details ...
+// Get company details with updated usage stats
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const company = await Company.findById(req.user?.company);
@@ -18,6 +18,27 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
             res.status(404).json({ error: 'Company not found' });
             return;
         }
+
+        // Dynamically update usage counts before returning
+        const [jobCount, recruiterCount, candidateCount] = await Promise.all([
+            Job.countDocuments({ company: company._id }),
+            User.countDocuments({ company: company._id }),
+            Candidate.countDocuments({
+                company: company._id,
+                // Only count candidates from the current month for the candidate limit
+                createdAt: {
+                    $gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+                }
+            })
+        ]);
+
+        company.currentJobCount = jobCount;
+        company.currentRecruiterCount = recruiterCount;
+        company.currentMonthCandidates = candidateCount;
+
+        // We dont save() here to avoid unnecessary DB writes on every dashboard visit
+        // But we return the actual current data
+
         res.json({ company });
     } catch (error) {
         console.error('Get company error:', error);
@@ -55,7 +76,7 @@ router.put(
                 req.user!.company,
                 'UPDATE_SETTINGS',
                 'Company',
-                company._id as string,
+                company._id.toString(),
                 `Updated company branding and colors`
             );
 

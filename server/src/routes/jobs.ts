@@ -180,7 +180,7 @@ router.post(
                 req.user!.company,
                 'CREATE_JOB',
                 'Job',
-                job._id as string,
+                job._id.toString(),
                 `Created new job: ${req.body.title}`
             );
 
@@ -273,7 +273,7 @@ This position offers competitive compensation, professional growth opportunities
                 req.user!.company,
                 'CREATE_JOB',
                 'Job',
-                job._id as string,
+                job._id.toString(),
                 `${usedFallback ? 'Manual template' : 'AI Generated'} job: ${role}`
             );
 
