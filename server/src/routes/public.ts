@@ -1,19 +1,48 @@
 import { Router, Response, Request } from 'express';
-import { param } from 'express-validator';
+import { param, body } from 'express-validator';
 import { Job, Candidate } from '../models';
 import multer from 'multer';
-import { analyzeCV } from '../services/gemini/cvAnalyzer';
-import { triggerWebhook } from '../services/webhook';
+import path from 'path';
+import fs from 'fs';
+import { analyzeCVAgainstJob } from '../services/ai/cvAnalyzer';
 
 const router = Router();
-const upload = multer({ storage: multer.memoryStorage() });
+
+// Configure multer for CV uploads
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        const uploadDir = path.join(process.cwd(), 'uploads', 'cvs');
+        if (!fs.existsSync(uploadDir)) {
+            fs.mkdirSync(uploadDir, { recursive: true });
+        }
+        cb(null, uploadDir);
+    },
+    filename: (req, file, cb) => {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        cb(null, uniqueSuffix + '-' + file.originalname);
+    }
+});
+
+const upload = multer({
+    storage,
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max
+    fileFilter: (req, file, cb) => {
+        const allowedTypes = ['.pdf', '.doc', '.docx'];
+        const ext = path.extname(file.originalname).toLowerCase();
+        if (allowedTypes.includes(ext)) {
+            cb(null, true);
+        } else {
+            cb(new Error('Only PDF, DOC, DOCX files are allowed'));
+        }
+    }
+});
 
 // Public JD view - no auth required
 router.get('/jobs/:id', param('id').isMongoId(), async (req: Request, res: Response): Promise<void> => {
     try {
         const job = await Job.findById(req.params.id)
-            .select('title description industry seniority location salaryRange requirements status company coverImage notificationEmail')
-            .populate('company', 'name email');
+            .select('title description industry seniority location salaryRange requirements status company coverImage notificationEmail skills')
+            .populate('company', 'name email logo');
 
         if (!job) {
             res.status(404).json({ error: 'Job not found' });
@@ -32,105 +61,206 @@ router.get('/jobs/:id', param('id').isMongoId(), async (req: Request, res: Respo
     }
 });
 
-// Automated Application Submission
+// Get all active jobs (public listing)
+router.get('/jobs', async (req: Request, res: Response): Promise<void> => {
+    try {
+        const jobs = await Job.find({ status: 'ACTIVE' })
+            .select('title description industry seniority location salaryRange status company createdAt')
+            .populate('company', 'name logo')
+            .sort({ createdAt: -1 })
+            .limit(50);
+
+        res.json({ jobs });
+    } catch (error) {
+        console.error('Public jobs list error:', error);
+        res.status(500).json({ error: 'Failed to fetch jobs' });
+    }
+});
+
+// ============================================
+// 🚀 NEW: Smart Job Application with AI Analysis
+// ============================================
 router.post('/jobs/:id/apply', [
     upload.single('cv'),
     param('id').isMongoId()
 ], async (req: Request, res: Response): Promise<void> => {
     try {
         const { id } = req.params;
-        const { name, email, phone } = req.body;
+        const { name, email, phone, coverLetter } = req.body;
         const file = req.file;
 
-        if (!file) {
-            res.status(400).json({ error: 'CV file is required' });
+        // Validation
+        if (!name || !email) {
+            res.status(400).json({ error: 'Name and email are required' });
             return;
         }
 
-        // 1. Save Candidate (Initial)
-        const job = await Job.findById(id);
+        if (!file) {
+            res.status(400).json({ error: 'CV/Resume file is required' });
+            return;
+        }
+
+        // Get the job
+        const job = await Job.findById(id).populate('company', 'name');
         if (!job) {
             res.status(404).json({ error: 'Job not found' });
             return;
         }
 
-        const candidate = new Candidate({
-            name,
-            email,
-            phone,
-            cvUrl: 'uploads/' + Date.now() + '-' + file.originalname, // Placeholder for storage
-            cvText: file.buffer.toString('utf-8'), // Simplified for MVP
-            source: 'manual',
-            job: id,
-            stage: 'SOURCING'
-        });
-
-        await candidate.save();
-
-        // 2. AUTOMATION: Trigger AI Analysis
-        try {
-            console.log('Starting AI Analysis for candidate:', candidate._id);
-            const analysis = await analyzeCV(candidate.cvText, job.description);
-
-            candidate.compatibilityScore = analysis.compatibilityScore;
-            candidate.executiveSummary = analysis.executiveSummary;
-            candidate.aiAnalysis = analysis.aiAnalysis;
-            candidate.redFlags = analysis.redFlags;
-            candidate.suggestedQuestions = analysis.suggestedQuestions;
-
-            if (analysis.compatibilityScore >= 70) {
-                candidate.stage = 'SCREENING';
-            }
-        } catch (aiError) {
-            console.error('AI Analysis Failed, using Smart Mock for Demo:', aiError instanceof Error ? aiError.message : 'Unknown Error');
-
-            // SMART MOCK FOR DEMO
-            // If the CV contains React/Node keywords, give a better score
-            const isGoodFit = candidate.cvText.toLowerCase().includes('react') || candidate.cvText.toLowerCase().includes('node');
-            candidate.compatibilityScore = isGoodFit ? 82 : 45;
-            candidate.executiveSummary = "This is a simulated AI analysis for demonstration purposes (Mock).";
-            candidate.aiAnalysis = {
-                experienceMatch: "Candidate shows relevant technical background based on keyword analysis.",
-                skillsGap: "Further technical vetting required.",
-                achievements: ["Proven track record in software projects"],
-                softSkills: "Good communication evident from CV structure",
-                education: "Relevant degree"
-            };
-            candidate.redFlags = ["Needs verification of project roles"];
-            candidate.stage = isGoodFit ? 'SCREENING' : 'SOURCING';
+        if (job.status !== 'ACTIVE') {
+            res.status(400).json({ error: 'This job is no longer accepting applications' });
+            return;
         }
 
+        // Check if already applied
+        const existingApplication = await Candidate.findOne({ email, job: id });
+        if (existingApplication) {
+            res.status(400).json({
+                error: 'You have already applied for this position',
+                applicationId: existingApplication._id
+            });
+            return;
+        }
+
+        // Create candidate
+        const cvFilePath = file.path;
+        const cvUrl = `/uploads/cvs/${file.filename}`;
+
+        const candidate = new Candidate({
+            name: name.trim(),
+            email: email.toLowerCase().trim(),
+            phone: phone?.trim() || '',
+            cvUrl,
+            cvText: coverLetter || 'CV uploaded - pending text extraction',
+            source: 'job-board',
+            job: id,
+            company: job.company,
+            stage: 'SOURCING',
+            applicationHistory: [{
+                job: job._id,
+                jobTitle: job.title,
+                appliedAt: new Date(),
+                status: 'APPLIED'
+            }]
+        });
+
         await candidate.save();
 
-        // 3. n8n AUTOMATION HOOK
-        await triggerWebhook('candidate.applied', {
-            candidateId: candidate._id,
-            name: candidate.name,
-            email: candidate.email,
-            score: candidate.compatibilityScore,
-            jobTitle: job.title,
-            stage: candidate.stage
-        });
+        // Generate application ID
+        const applicationId = `SA-${new Date().getFullYear()}-${candidate._id.toString().slice(-6).toUpperCase()}`;
 
-        const { triggerWebhook } = await import('../utils/webhook');
-        await triggerWebhook('NEW_APPLICATION', {
-            candidateId: candidate._id,
-            name: candidate.name,
-            email: candidate.email,
-            jobTitle: job.title,
-            score: candidate.compatibilityScore
-        });
+        // 🤖 AI Analysis (async, don't block response)
+        console.log('🤖 Starting AI CV Analysis for:', candidate.name);
 
+        // Run AI analysis in background
+        (async () => {
+            try {
+                // Type assertion to access skills properly
+                const jobDoc = job as any;
+                const jobSkills = jobDoc.skills || jobDoc.requirements?.skills || [];
+
+                const analysis = await analyzeCVAgainstJob(
+                    cvFilePath,
+                    job.title,
+                    job.description,
+                    jobSkills
+                );
+
+                // Update candidate with AI analysis
+                await Candidate.findByIdAndUpdate(candidate._id, {
+                    compatibilityScore: analysis.matchScore,
+                    executiveSummary: analysis.aiSummary,
+                    'aiAnalysis.matchScore': analysis.matchScore,
+                    'aiAnalysis.skillsMatched': analysis.skillsMatched,
+                    'aiAnalysis.skillsMissing': analysis.skillsMissing,
+                    'aiAnalysis.aiSummary': analysis.aiSummary,
+                    'aiAnalysis.strengths': analysis.strengths,
+                    'aiAnalysis.concerns': analysis.concerns,
+                    'aiAnalysis.recommendation': analysis.recommendation,
+                    'aiAnalysis.analyzedAt': new Date(),
+                    skills: analysis.skillsMatched,
+                    // Auto-advance if good match
+                    stage: analysis.matchScore >= 70 ? 'SCREENING' : 'SOURCING'
+                });
+
+                console.log(`✅ AI Analysis Complete: ${analysis.matchScore}% match for ${candidate.name}`);
+
+                // Trigger webhook
+                try {
+                    const { triggerWebhook } = await import('../utils/webhook');
+                    await triggerWebhook('NEW_APPLICATION', {
+                        candidateId: candidate._id,
+                        name: candidate.name,
+                        email: candidate.email,
+                        jobTitle: job.title,
+                        jobId: job._id,
+                        matchScore: analysis.matchScore,
+                        recommendation: analysis.recommendation,
+                        aiSummary: analysis.aiSummary
+                    });
+                } catch (webhookError) {
+                    console.error('Webhook error:', webhookError);
+                }
+
+            } catch (aiError) {
+                console.error('AI Analysis Error:', aiError);
+                // Set fallback score
+                await Candidate.findByIdAndUpdate(candidate._id, {
+                    compatibilityScore: 50,
+                    executiveSummary: 'AI analysis pending - manual review required',
+                    'aiAnalysis.recommendation': 'FAIR',
+                    'aiAnalysis.analyzedAt': new Date()
+                });
+            }
+        })();
+
+        // Immediate response to user
         res.status(201).json({
+            success: true,
             message: 'Application submitted successfully!',
-            candidateId: candidate._id,
-            score: candidate.compatibilityScore,
-            aiStatus: 'processed'
+            data: {
+                applicationId,
+                candidateId: candidate._id,
+                jobTitle: job.title,
+                companyName: (job.company as any)?.name || 'Company',
+                status: 'RECEIVED',
+                aiStatus: 'ANALYZING', // AI is analyzing in background
+                nextSteps: 'Our AI is analyzing your profile. You will receive an email with updates on your application status.'
+            }
         });
 
-    } catch (error) {
+    } catch (error: any) {
         console.error('Application error:', error);
-        res.status(500).json({ error: 'Failed to submit application' });
+        res.status(500).json({
+            error: error.message || 'Failed to submit application'
+        });
+    }
+});
+
+// Check application status
+router.get('/application/:id/status', param('id').isMongoId(), async (req: Request, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id)
+            .populate('job', 'title')
+            .select('name email stage compatibilityScore aiAnalysis createdAt');
+
+        if (!candidate) {
+            res.status(404).json({ error: 'Application not found' });
+            return;
+        }
+
+        res.json({
+            applicationId: `SA-${new Date(candidate.createdAt).getFullYear()}-${candidate._id.toString().slice(-6).toUpperCase()}`,
+            name: candidate.name,
+            jobTitle: (candidate.job as any)?.title,
+            stage: candidate.stage,
+            matchScore: candidate.compatibilityScore,
+            aiStatus: candidate.aiAnalysis?.analyzedAt ? 'COMPLETE' : 'PENDING',
+            recommendation: candidate.aiAnalysis?.recommendation,
+            appliedAt: candidate.createdAt
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to get application status' });
     }
 });
 
@@ -138,7 +268,7 @@ router.post('/jobs/:id/apply', [
 router.get('/assessment/questions', async (req: Request, res: Response) => {
     try {
         const { questionBank, getRandomQuestions } = await import('../services/questionBank');
-        const questions = getRandomQuestions(5); // 5 for quick demo
+        const questions = getRandomQuestions(5);
         const sanitizedQuestions = questions.map(({ correctAnswer, ...q }) => q);
         res.json({ questions: sanitizedQuestions });
     } catch (error) {
@@ -157,7 +287,7 @@ router.post('/assessment/:id/submit', param('id').isMongoId(), async (req: Reque
             return res.status(404).json({ error: 'Candidate not found' });
         }
 
-        // Calculate score (Mock logic)
+        // Calculate score
         let correctCount = 0;
         const { questionBank } = await import('../services/questionBank');
 
@@ -187,13 +317,15 @@ router.post('/assessment/:id/submit', param('id').isMongoId(), async (req: Reque
 
         await candidate.save();
 
-        const { triggerWebhook } = await import('../utils/webhook');
-        await triggerWebhook('ASSESSMENT_COMPLETED', {
-            candidateId: candidate._id,
-            name: candidate.name,
-            score: candidate.assessmentScore,
-            tabSwitches: candidate.assessmentResults.tabSwitches
-        });
+        try {
+            const { triggerWebhook } = await import('../utils/webhook');
+            await triggerWebhook('ASSESSMENT_COMPLETED', {
+                candidateId: candidate._id,
+                name: candidate.name,
+                score: candidate.assessmentScore,
+                tabSwitches: candidate.assessmentResults.tabSwitches
+            });
+        } catch (e) { }
 
         res.json({
             message: 'Assessment submitted successfully',

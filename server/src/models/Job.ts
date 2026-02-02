@@ -19,6 +19,7 @@ export interface IJob extends Document {
     coverImage?: string;
     notificationEmail?: string;
     requirements?: IRequirements;
+    skills?: string[];
     status: JobStatus;
     company: Types.ObjectId;
     createdBy: Types.ObjectId;
@@ -70,6 +71,7 @@ const jobSchema = new Schema<IJob>(
             skills: [String],
             certifications: [String],
         },
+        skills: [String],
         status: {
             type: String,
             enum: ['DRAFT', 'ACTIVE', 'PAUSED', 'CLOSED'],

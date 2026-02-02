@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, Suspense } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { candidatesApi, jobsApi, assessmentApi } from '@/lib/api';
 import { Candidate, Job } from '@/types';
 import { Users, Briefcase, Star, Tag, MessageSquare, Phone, Clock, Search, Plus, X, CalendarPlus, CalendarDays, Archive, CheckSquare, Square, PlayCircle, Loader2 } from 'lucide-react';
@@ -32,6 +33,7 @@ interface ExtendedCandidate extends Omit<Candidate, 'job'> {
 }
 
 function CandidatesContent() {
+    const router = useRouter();
     const [candidates, setCandidates] = useState<ExtendedCandidate[]>([]);
     const [jobs, setJobs] = useState<Job[]>([]);
     const [loading, setLoading] = useState(true);
@@ -271,7 +273,33 @@ function CandidatesContent() {
         }
     };
 
+    // Accept Candidate - Move to SCREENING and redirect to assessment page
+    const handleAccept = async (candidateId: string) => {
+        try {
+            const response = await candidatesApi.updateStage(candidateId, 'SCREENING');
+            console.log('Accept response:', response.data);
+            // Redirect to candidate detail page where admin can start assessment
+            router.push(`/candidates/${candidateId}`);
+        } catch (error: any) {
+            console.error('Failed to accept candidate:', error);
+            const errorMessage = error.response?.data?.error || error.response?.data?.errors?.[0]?.msg || error.message || 'Unknown error';
+            alert(`Failed to accept candidate: ${errorMessage}`);
+        }
+    };
+
+    // Reject Candidate
+    const handleReject = async (candidateId: string) => {
+        if (!confirm('Are you sure you want to reject this candidate?')) return;
+        try {
+            await candidatesApi.updateStage(candidateId, 'REJECTED');
+            fetchCandidates();
+        } catch (error) {
+            console.error('Failed to reject candidate:', error);
+        }
+    };
+
     const stages = ['', 'SOURCING', 'SCREENING', 'AI_INTERVIEW', 'MANUAL_INTERVIEW', 'SELECTED', 'REJECTED'];
+
 
     return (
         <div className="animate-fadeIn">
@@ -287,21 +315,49 @@ function CandidatesContent() {
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-2 mb-6 p-1 bg-slate-500/5 rounded-xl w-fit">
+            <div className="flex gap-2 mb-6 p-1 bg-slate-500/5 rounded-xl w-fit flex-wrap">
                 <button
-                    onClick={() => setActiveTab('all')}
-                    className={`px-6 py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'all'
+                    onClick={() => { setActiveTab('all'); setStageFilter(''); }}
+                    className={`px-6 py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'all' && !stageFilter
                         ? 'bg-blue-600 text-white shadow-lg'
                         : 'hover:bg-slate-500/5'
                         }`}
                 >
-                    <Users className="w-4 h-4" /> All Candidates
+                    <Users className="w-4 h-4" /> All ({candidates.length})
                 </button>
                 <button
-                    onClick={() => setActiveTab('talent-pool')}
-                    className={`px-6 py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'talent-pool'
-                        ? 'bg-green-600 text-white shadow-lg'
+                    onClick={() => { setActiveTab('all'); setStageFilter('SCREENING'); }}
+                    className={`px-6 py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2 ${stageFilter === 'SCREENING'
+                        ? 'bg-indigo-600 text-white shadow-lg'
                         : 'hover:bg-slate-500/5'
+                        }`}
+                >
+                    <Clock className="w-4 h-4" /> In Pipeline
+                </button>
+                <button
+                    onClick={() => { setActiveTab('all'); setStageFilter('REJECTED'); }}
+                    className={`px-6 py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2 ${stageFilter === 'REJECTED'
+                        ? 'bg-red-600 text-white shadow-lg'
+                        : 'hover:bg-slate-500/5 text-red-500/70'
+                        }`}
+                >
+                    <X className="w-4 h-4" /> Failed/Rejected
+                </button>
+                <button
+                    onClick={() => { setActiveTab('all'); setStageFilter('SELECTED'); }}
+                    className={`px-6 py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2 ${stageFilter === 'SELECTED'
+                        ? 'bg-green-600 text-white shadow-lg'
+                        : 'hover:bg-slate-500/5 text-green-500/70'
+                        }`}
+                >
+                    <CheckSquare className="w-4 h-4" /> Hired
+                </button>
+                <div className="w-px h-8 bg-slate-500/20 my-auto mx-2"></div>
+                <button
+                    onClick={() => { setActiveTab('talent-pool'); setStageFilter(''); }}
+                    className={`px-6 py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'talent-pool'
+                        ? 'bg-amber-600 text-white shadow-lg'
+                        : 'hover:bg-slate-500/5 text-amber-500/70'
                         }`}
                 >
                     <Star className="w-4 h-4" /> Talent Pool
@@ -418,7 +474,16 @@ function CandidatesContent() {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     {candidates.map((candidate) => (
-                        <div key={candidate._id} className="card shadow-xl border-none p-0 overflow-hidden hover:shadow-2xl transition-all group bg-slate-500/[0.02]">
+                        <div key={candidate._id} className={`card shadow-xl border-none p-0 overflow-hidden hover:shadow-2xl transition-all group bg-slate-500/[0.02] relative ${candidate.stage === 'REJECTED' ? 'ring-2 ring-red-500/30' :
+                            candidate.stage === 'SELECTED' ? 'ring-2 ring-green-500/30' : ''
+                            }`}>
+                            {/* Rejected Status Bar */}
+                            {candidate.stage === 'REJECTED' && (
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-red-600 to-rose-500"></div>
+                            )}
+                            {candidate.stage === 'SELECTED' && (
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-green-600 to-emerald-500"></div>
+                            )}
                             {/* Card Header */}
                             <div className="p-6 pb-4 border-b border-slate-500/5 relative">
                                 {/* Checkbox */}
@@ -529,13 +594,6 @@ function CandidatesContent() {
                                 >
                                     <MessageSquare className="w-4 h-4" />
                                 </button>
-                                <button
-                                    onClick={() => handleLogOutreach(candidate._id)}
-                                    className="p-2.5 rounded-xl bg-slate-500/5 hover:bg-green-600/10 hover:text-green-600 transition-all"
-                                    title="Log Outreach"
-                                >
-                                    <Phone className="w-4 h-4" />
-                                </button>
                                 {!candidate.compatibilityScore && (
                                     <button
                                         onClick={() => handleAnalyze(candidate._id)}
@@ -546,6 +604,37 @@ function CandidatesContent() {
                                     </button>
                                 )}
                             </div>
+
+                            {/* AI Insights & Recommendation */}
+                            {candidate.aiAnalysis?.recommendation && (
+                                <div className="px-4 pb-2">
+                                    <div className={`p-3 rounded-xl text-[10px] font-black uppercase tracking-widest text-center ${candidate.aiAnalysis.recommendation === 'EXCELLENT' ? 'bg-green-500/10 text-green-600' :
+                                        candidate.aiAnalysis.recommendation === 'GOOD' ? 'bg-blue-500/10 text-blue-600' :
+                                            candidate.aiAnalysis.recommendation === 'FAIR' ? 'bg-yellow-500/10 text-yellow-600' :
+                                                'bg-red-500/10 text-red-600'
+                                        }`}>
+                                        🤖 AI: {candidate.aiAnalysis.recommendation} MATCH
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Accept/Reject Actions - Only for SOURCING stage */}
+                            {candidate.stage === 'SOURCING' && (
+                                <div className="p-4 pt-2 flex gap-2 border-t border-slate-500/5">
+                                    <button
+                                        onClick={() => handleAccept(candidate._id)}
+                                        className="flex-1 p-3 rounded-xl bg-green-600/10 text-green-600 hover:bg-green-600 hover:text-white transition-all text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
+                                    >
+                                        ✓ Accept
+                                    </button>
+                                    <button
+                                        onClick={() => handleReject(candidate._id)}
+                                        className="flex-1 p-3 rounded-xl bg-red-600/10 text-red-600 hover:bg-red-600 hover:text-white transition-all text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
+                                    >
+                                        ✗ Reject
+                                    </button>
+                                </div>
+                            )}
 
                             {/* Last Contacted */}
                             {candidate.lastContactedAt && (

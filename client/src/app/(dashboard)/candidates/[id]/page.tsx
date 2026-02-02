@@ -70,6 +70,9 @@ export default function CandidateDetailPage() {
 
     const assessment = candidate.assessmentResults;
 
+    // Check if candidate has any assessment history (passed or failed)
+    const hasAssessmentHistory = assessmentData && (assessmentData.round1?.completedAt || assessmentData.status);
+
     return (
         <div className="animate-fadeIn max-w-7xl mx-auto pb-20">
             {/* Header */}
@@ -94,6 +97,100 @@ export default function CandidateDetailPage() {
                     <p className="text-[9px] font-black opacity-30 uppercase tracking-widest italic">Ingested on {new Date(candidate.createdAt).toLocaleDateString()}</p>
                 </div>
             </div>
+
+            {/* Assessment History Banner - Shows for candidates with completed/failed assessments */}
+            {hasAssessmentHistory && (
+                <div className={`mb-10 p-8 rounded-3xl relative overflow-hidden ${assessmentData.round1?.passed === false && assessmentData.round1?.completedAt
+                        ? 'bg-gradient-to-r from-red-600/10 via-rose-600/5 to-orange-600/5 border-2 border-red-500/20'
+                        : assessmentData.round1?.passed
+                            ? 'bg-gradient-to-r from-green-600/10 via-emerald-600/5 to-teal-600/5 border-2 border-green-500/20'
+                            : 'bg-gradient-to-r from-blue-600/10 via-indigo-600/5 to-purple-600/5 border-2 border-blue-500/20'
+                    }`}>
+                    {/* Decorative */}
+                    <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-radial from-white/5 to-transparent rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+
+                    <div className="relative z-10">
+                        <div className="flex items-center justify-between mb-6">
+                            <h3 className="text-xs font-black uppercase tracking-widest flex items-center gap-3" style={{ color: 'var(--text)' }}>
+                                <ClipboardCheck className="w-5 h-5 text-blue-600" />
+                                📋 Assessment History Record
+                            </h3>
+                            <span className={`px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest ${assessmentData.round1?.passed === false && assessmentData.round1?.completedAt
+                                    ? 'bg-red-600 text-white'
+                                    : assessmentData.round1?.passed
+                                        ? 'bg-green-600 text-white'
+                                        : 'bg-blue-600 text-white'
+                                }`}>
+                                {assessmentData.round1?.passed === false && assessmentData.round1?.completedAt
+                                    ? '❌ FAILED'
+                                    : assessmentData.round1?.passed
+                                        ? '✅ PASSED'
+                                        : '⏳ IN PROGRESS'}
+                            </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
+                            {/* Attempt Date */}
+                            <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                                <p className="text-[9px] font-black uppercase tracking-widest opacity-40 mb-2">📅 Attempt Date</p>
+                                <p className="text-sm font-black" style={{ color: 'var(--text)' }}>
+                                    {assessmentData.round1?.completedAt
+                                        ? new Date(assessmentData.round1.completedAt).toLocaleDateString()
+                                        : assessmentData.round1?.startedAt
+                                            ? new Date(assessmentData.round1.startedAt).toLocaleDateString()
+                                            : 'N/A'
+                                    }
+                                </p>
+                            </div>
+
+                            {/* Round 1 Score */}
+                            <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                                <p className="text-[9px] font-black uppercase tracking-widest opacity-40 mb-2">🎯 Round 1 Score</p>
+                                <p className={`text-2xl font-black ${assessmentData.round1?.passed ? 'text-green-600' :
+                                        assessmentData.round1?.completedAt ? 'text-red-600' : 'text-blue-600'
+                                    }`}>
+                                    {assessmentData.round1?.percentage ?? '-'}%
+                                </p>
+                            </div>
+
+                            {/* Questions Answered */}
+                            <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                                <p className="text-[9px] font-black uppercase tracking-widest opacity-40 mb-2">❓ Questions</p>
+                                <p className="text-sm font-black" style={{ color: 'var(--text)' }}>
+                                    {assessmentData.round1?.score ?? '-'} / {assessmentData.round1?.totalQuestions ?? '-'} Correct
+                                </p>
+                            </div>
+
+                            {/* Pass Threshold */}
+                            <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                                <p className="text-[9px] font-black uppercase tracking-widest opacity-40 mb-2">📊 Pass Threshold</p>
+                                <p className="text-sm font-black" style={{ color: 'var(--text)' }}>
+                                    60% Required
+                                </p>
+                            </div>
+
+                            {/* Attempts */}
+                            <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                                <p className="text-[9px] font-black uppercase tracking-widest opacity-40 mb-2">🔄 Attempts</p>
+                                <p className="text-sm font-black" style={{ color: 'var(--text)' }}>
+                                    {assessmentData.round1?.attempts ?? 1} / Max
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Failure Reason if Failed */}
+                        {assessmentData.round1?.passed === false && assessmentData.round1?.completedAt && (
+                            <div className="mt-6 p-4 rounded-2xl bg-red-600/10 border border-red-500/20">
+                                <p className="text-xs font-bold text-red-600 flex items-center gap-2">
+                                    <XCircle className="w-4 h-4" />
+                                    <span className="font-black uppercase tracking-widest">Failure Reason:</span>
+                                    Candidate scored {assessmentData.round1?.percentage}% which is below the required 60% pass threshold for Round 1.
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-10">
                 {/* Left Column: AI & Assessment */}

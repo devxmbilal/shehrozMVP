@@ -17,11 +17,11 @@ The `seed:demo` script has been successfully run on the server and created:
 
 ### Login Credentials
 
-All demo users have the same password: **`demo123`**
+**Local Development** - Super Admin password was updated:
 
 | Role | Email | Password |
 |------|-------|----------|
-| Super Admin | superadmin@demo.com | demo123 |
+| **Super Admin** | superadmin@demo.com | **superadmin123** |
 | Admin | admin@demo.com | demo123 |
 | HR Manager | hr@demo.com | demo123 |
 | Standard User | user@demo.com | demo123 |

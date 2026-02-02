@@ -235,6 +235,12 @@ router.put(
     ],
     async (req: AuthRequest, res: Response): Promise<void> => {
         try {
+            const errors = validationResult(req);
+            if (!errors.isEmpty()) {
+                res.status(400).json({ errors: errors.array() });
+                return;
+            }
+
             const candidate = await Candidate.findById(req.params.id);
             if (!candidate) {
                 res.status(404).json({ error: 'Candidate not found' });
@@ -244,14 +250,14 @@ router.put(
             // Verify job belongs to company
             const job = await Job.findOne({ _id: candidate.job, company: req.user?.company });
             if (!job) {
-                res.status(404).json({ error: 'Candidate not found' });
+                res.status(403).json({ error: 'Access denied to this candidate' });
                 return;
             }
 
             candidate.stage = req.body.stage;
             await candidate.save();
 
-            res.json({ candidate });
+            res.json({ candidate, message: `Stage updated to ${req.body.stage}` });
         } catch (error) {
             console.error('Update stage error:', error);
             res.status(500).json({ error: 'Failed to update candidate stage' });

@@ -5,11 +5,11 @@ import { IMCQ } from '../../models/Assessment';
 // Get AI configuration from database or env
 async function getAIConfig() {
     try {
-        const config = await SystemConfig.findOne();
+        const config = await SystemConfig.findOne({ key: 'main' });
 
         // Check if there's a valid Gemini configuration in DB
-        if (config?.aiConfigurations?.length) {
-            const geminiConfig = config.aiConfigurations.find(
+        if (config?.aiProviders?.length) {
+            const geminiConfig = config.aiProviders.find(
                 (c: any) => c.provider === 'gemini' && c.isActive && c.apiKey
             );
             if (geminiConfig) {

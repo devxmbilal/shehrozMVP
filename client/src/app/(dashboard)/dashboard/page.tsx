@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
-import { reportsApi, jobsApi } from '@/lib/api';
+import { reportsApi, jobsApi, companyApi } from '@/lib/api';
 import { Job } from '@/types';
-import { Briefcase, Users, Search, MessageSquare } from 'lucide-react';
+import { Briefcase, Users, Search, MessageSquare, Zap, Clock, ShieldCheck, Trophy, ArrowUpRight } from 'lucide-react';
 
 interface DashboardStats {
     jobs: { total: number; active: number };
@@ -16,18 +16,21 @@ interface DashboardStats {
 export default function DashboardPage() {
     const { user } = useAuth();
     const [stats, setStats] = useState<DashboardStats | null>(null);
+    const [company, setCompany] = useState<any>(null);
     const [recentJobs, setRecentJobs] = useState<Job[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [statsRes, jobsRes] = await Promise.all([
+                const [statsRes, jobsRes, companyRes] = await Promise.all([
                     reportsApi.summary(),
                     jobsApi.list({ status: 'ACTIVE' }),
+                    companyApi.get(),
                 ]);
                 setStats(statsRes.data.summary);
                 setRecentJobs(jobsRes.data.jobs.slice(0, 5));
+                setCompany(companyRes.data.company);
             } catch (error) {
                 console.error('Failed to fetch dashboard data:', error);
             } finally {
@@ -120,6 +123,129 @@ export default function DashboardPage() {
                     );
                 })}
             </div>
+
+            {/* Subscription & Usage Widget */}
+            {company && (
+                <div className="mb-12 relative group animate-fadeIn">
+                    <div className="absolute inset-0 bg-gradient-to-r from-blue-600/5 via-indigo-600/5 to-purple-600/5 rounded-[2.5rem] -m-1 group-hover:from-blue-600/10 group-hover:via-indigo-600/10 group-hover:to-purple-600/10 transition-all duration-700"></div>
+                    <div className="relative card border-2 border-white/5 bg-slate-900/40 backdrop-blur-3xl rounded-[2.5rem] p-10 overflow-hidden shadow-2xl">
+                        {/* Decorative side bar */}
+                        <div className="absolute top-0 left-0 w-2 h-full bg-gradient-to-b from-blue-600 via-indigo-600 to-purple-600"></div>
+
+                        <div className="flex flex-col lg:flex-row gap-12">
+                            {/* Plan Info */}
+                            <div className="lg:w-1/3 space-y-8">
+                                <div>
+                                    <div className="flex items-center gap-3 mb-4">
+                                        <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-xl shadow-blue-600/40">
+                                            <Zap className="w-5 h-5" />
+                                        </div>
+                                        <h3 className="text-[10px] font-black uppercase tracking-[0.4em] opacity-40">Operational Tier</h3>
+                                    </div>
+                                    <div className="flex items-end gap-4 mb-4">
+                                        <h2 className="text-4xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>
+                                            {company.subscriptionPlan?.replace('_', ' ') || 'PRO PLAN'}
+                                        </h2>
+                                        <span className="px-4 py-1.5 rounded-full bg-green-500/20 text-green-400 text-[10px] font-black uppercase tracking-widest animate-pulse mb-1">
+                                            Active System
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest opacity-30 mt-4">
+                                        <Clock className="w-4 h-4" />
+                                        <span>Expiration: {new Date(company.subscriptionEndDate).toLocaleDateString()}</span>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="p-5 rounded-2xl bg-white/5 border border-white/5 space-y-1">
+                                        <p className="text-[9px] font-black opacity-30 uppercase tracking-widest">Billing Cycle</p>
+                                        <p className="font-black text-sm uppercase" style={{ color: 'var(--text)' }}>{company.subscriptionType || 'MONTHLY'}</p>
+                                    </div>
+                                    <div className="p-5 rounded-2xl bg-white/5 border border-white/5 space-y-1">
+                                        <p className="text-[9px] font-black opacity-30 uppercase tracking-widest">System Status</p>
+                                        <p className="font-black text-sm uppercase text-green-500">OPERATIONAL</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Usage Progress */}
+                            <div className="flex-1 space-y-8">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] opacity-40 mb-2">Capacity Utilization</h3>
+
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+                                    {/* Jobs Usage */}
+                                    <div className="space-y-4">
+                                        <div className="flex justify-between items-end mb-1">
+                                            <div className="flex items-center gap-2">
+                                                <Briefcase className="w-4 h-4 text-blue-500" />
+                                                <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--text)' }}>Unit Deployment</span>
+                                            </div>
+                                            <span className="text-[10px] font-black opacity-40">{company.currentJobCount} / {company.maxJobs === -1 ? '∞' : company.maxJobs}</span>
+                                        </div>
+                                        <div className="h-2.5 bg-white/5 rounded-full overflow-hidden p-0.5">
+                                            <div
+                                                className="h-full bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(37,99,235,0.4)]"
+                                                style={{ width: `${company.maxJobs === -1 ? 10 : Math.min((company.currentJobCount / company.maxJobs) * 100, 100)}%` }}
+                                            ></div>
+                                        </div>
+                                    </div>
+
+                                    {/* Candidates Usage */}
+                                    <div className="space-y-4">
+                                        <div className="flex justify-between items-end mb-1">
+                                            <div className="flex items-center gap-2">
+                                                <Users className="w-4 h-4 text-purple-500" />
+                                                <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--text)' }}>Entity Vetting</span>
+                                            </div>
+                                            <span className="text-[10px] font-black opacity-40">{company.currentMonthCandidates} / {company.maxCandidatesPerMonth === -1 ? '∞' : company.maxCandidatesPerMonth}</span>
+                                        </div>
+                                        <div className="h-2.5 bg-white/5 rounded-full overflow-hidden p-0.5">
+                                            <div
+                                                className="h-full bg-gradient-to-r from-purple-600 to-pink-600 rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(147,51,234,0.4)]"
+                                                style={{ width: `${company.maxCandidatesPerMonth === -1 ? 10 : Math.min((company.currentMonthCandidates / company.maxCandidatesPerMonth) * 100, 100)}%` }}
+                                            ></div>
+                                        </div>
+                                    </div>
+
+                                    {/* Recruiters Usage */}
+                                    <div className="space-y-4">
+                                        <div className="flex justify-between items-end mb-1">
+                                            <div className="flex items-center gap-2">
+                                                <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                                                <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--text)' }}>Access Nodes</span>
+                                            </div>
+                                            <span className="text-[10px] font-black opacity-40">{company.currentRecruiterCount} / {company.maxRecruiters === -1 ? '∞' : company.maxRecruiters}</span>
+                                        </div>
+                                        <div className="h-2.5 bg-white/5 rounded-full overflow-hidden p-0.5">
+                                            <div
+                                                className="h-full bg-gradient-to-r from-emerald-600 to-teal-600 rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(16,185,129,0.4)]"
+                                                style={{ width: `${company.maxRecruiters === -1 ? 10 : Math.min((company.currentRecruiterCount / company.maxRecruiters) * 100, 100)}%` }}
+                                            ></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="pt-6 border-t border-white/5 flex items-center justify-between">
+                                    <div className="flex items-center gap-6">
+                                        <div className="flex items-center gap-2">
+                                            <Trophy className="w-4 h-4 text-amber-500" />
+                                            <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Premium Support Protocol Enabled</span>
+                                        </div>
+                                        <div className="w-1 h-1 bg-white/20 rounded-full"></div>
+                                        <div className="flex items-center gap-2">
+                                            <Zap className="w-4 h-4 text-blue-500" />
+                                            <span className="text-[9px] font-black uppercase tracking-widest opacity-60">High-Priority AI Synthesis</span>
+                                        </div>
+                                    </div>
+                                    <button className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-blue-500 hover:text-blue-400 transition-colors group">
+                                        Enterprise Upgrade Required <ArrowUpRight className="w-3 h-3 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
                 {/* Pipeline Chart */}
