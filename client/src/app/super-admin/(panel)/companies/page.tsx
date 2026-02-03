@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Building2, Plus, Search, Filter, ChevronLeft, ChevronRight, Users, Briefcase, FileText, Power, Trash2 } from 'lucide-react';
+import { API_URL } from '@/lib/api';
 
 interface Company {
     _id: string;
@@ -41,7 +42,7 @@ export default function CompaniesPage() {
             if (statusFilter) params.set('status', statusFilter);
             if (planFilter) params.set('plan', planFilter);
 
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies?${params}`, {
+            const res = await fetch(`${API_URL}/super-admin/companies?${params}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
@@ -81,7 +82,7 @@ export default function CompaniesPage() {
         setActionLoading(companyId);
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies/${companyId}/toggle-status`, {
+            const res = await fetch(`${API_URL}/super-admin/companies/${companyId}/toggle-status`, {
                 method: 'PATCH',
                 headers: { Authorization: `Bearer ${token}` },
             });
@@ -102,7 +103,7 @@ export default function CompaniesPage() {
         setActionLoading(companyId);
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies/${companyId}`, {
+            const res = await fetch(`${API_URL}/super-admin/companies/${companyId}`, {
                 method: 'DELETE',
                 headers: { Authorization: `Bearer ${token}` },
             });

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Building2, Save, Loader2, Check, Users, Briefcase, FileText, Calendar, Shield } from 'lucide-react';
+import { API_URL } from '@/lib/api';
 
 interface Company {
     _id: string;
@@ -41,7 +42,7 @@ export default function CompanyEditPage() {
     const fetchCompany = async () => {
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies/${params.id}`, {
+            const res = await fetch(`${API_URL}/super-admin/companies/${params.id}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
@@ -69,7 +70,7 @@ export default function CompanyEditPage() {
 
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies/${params.id}`, {
+            const res = await fetch(`${API_URL}/super-admin/companies/${params.id}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
