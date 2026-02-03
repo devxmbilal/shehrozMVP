@@ -71,11 +71,17 @@ app.use((req: Request, res: Response) => {
 });
 
 // Error Handler
-app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-    console.error('Error:', err.message);
+app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+    console.error('CRITICAL ERROR:', err);
+    console.error('Request URL:', req.url);
+    console.error('Request Method:', req.method);
+    console.error('Request Headers:', JSON.stringify(req.headers, null, 2));
+    console.error('Request Body Snippet:', typeof req.body === 'string' ? req.body.substring(0, 100) : (req.body ? JSON.stringify(req.body).substring(0, 100) : 'No body'));
+
     res.status(500).json({
         error: 'Internal server error',
-        message: process.env.NODE_ENV === 'development' ? err.message : undefined
+        message: err.message,
+        stack: process.env.NODE_ENV === 'development' ? err.stack : undefined
     });
 });
 
