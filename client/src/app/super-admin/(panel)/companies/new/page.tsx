@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Building2, ArrowLeft, User, Mail, Lock, Phone } from 'lucide-react';
-import api from '@/lib/api';
 
 export default function NewCompanyPage() {
     const router = useRouter();
@@ -26,22 +25,24 @@ export default function NewCompanyPage() {
 
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await api.post('/super-admin/companies', formData, {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies`, {
+                method: 'POST',
                 headers: {
+                    'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`,
                 },
+                body: JSON.stringify(formData),
             });
 
-            const data = res.data;
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.error || 'Failed to create company');
+            }
+
             router.push(`/super-admin/companies/${data.company._id}`);
         } catch (err: any) {
-            // Axios error handling
-            if (err.response?.data?.errors && Array.isArray(err.response.data.errors)) {
-                const errorMsgs = err.response.data.errors.map((e: any) => e.msg || e.message).join(', ');
-                setError(errorMsgs);
-            } else {
-                setError(err.response?.data?.error || err.message || 'Failed to create company');
-            }
+            setError(err.message);
         } finally {
             setLoading(false);
         }
