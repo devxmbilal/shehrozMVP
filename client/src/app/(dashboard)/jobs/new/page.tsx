@@ -18,6 +18,7 @@ import {
     CheckCircle2
 } from 'lucide-react';
 import SearchableSelect from '@/components/SearchableSelect';
+import CandidateEvaluation from '@/components/CandidateEvaluation';
 
 const industries = [
     'Information Technology',
@@ -215,7 +216,7 @@ export default function CreateJobPage() {
     const labelClasses = "block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 ml-1";
 
     return (
-        <div className="animate-fadeIn max-w-6xl mx-auto px-4 pb-20">
+        <div className="animate-fadeIn max-w-full mx-auto px-4 pb-20">
             {/* Header */}
             <div className="flex flex-col md:flex-row items-center justify-between gap-6 mb-12">
                 <button onClick={() => router.back()} className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest opacity-40 hover:opacity-100 transition-opacity">
@@ -235,13 +236,13 @@ export default function CreateJobPage() {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-                {/* Left Column: Form */}
-                <div className="lg:col-span-5 space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                {/* Left Column: Job Description Agent */}
+                <div className="space-y-6">
                     <div className="card shadow-2xl p-8 border-none bg-slate-500/[0.02]">
                         <h2 className="text-lg font-black uppercase tracking-tight mb-8 flex items-center gap-3">
                             <div className="w-1.5 h-6 bg-blue-600 rounded-full"></div>
-                            Parameters Selection
+                            1. Job Description Agent
                         </h2>
 
                         <form onSubmit={handleGenerate} className="space-y-6">
@@ -384,89 +385,110 @@ export default function CreateJobPage() {
                                 />
                             </div>
                         </form>
+
+                        {/* Intelligence Results - now part of left column */}
+                        <div id="intelligence-results" className="mt-8">
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-sm font-black uppercase tracking-tight flex items-center gap-2 opacity-60">
+                                    <div className="w-1 h-4 bg-emerald-500 rounded-full"></div>
+                                    Output Document
+                                </h3>
+                                {jobDescription && (
+                                    <button onClick={handleDownload} className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-blue-600 hover:opacity-70 transition-opacity">
+                                        <Download className="w-4 h-4" /> Export (.doc)
+                                    </button>
+                                )}
+                            </div>
+
+                            <div className="relative group">
+                                <textarea
+                                    value={jobDescription}
+                                    onChange={(e) => setJobDescription(e.target.value)}
+                                    readOnly={!isEditingJD}
+                                    placeholder="Intelligence output will materialize here after parameters are finalized..."
+                                    className={`w-full min-h-[250px] rounded-2xl p-6 text-sm leading-relaxed font-medium transition-all resize-none shadow-inner border ${isEditingJD
+                                        ? 'bg-white dark:bg-slate-900 border-blue-500 ring-4 ring-blue-500/10'
+                                        : 'bg-slate-500/5 border-transparent'
+                                        }`}
+                                    style={{
+                                        fontFamily: formData.usageType === 'External Job Posting' ? 'inherit' : "'Courier New', Courier, monospace",
+                                        color: 'var(--text)'
+                                    }}
+                                />
+
+                                {!jobDescription && (
+                                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-20">
+                                        <FileText className="w-12 h-12 mb-2" />
+                                        <p className="text-[10px] font-black uppercase tracking-widest">Awaiting Simulation</p>
+                                    </div>
+                                )}
+
+                                {jobDescription && (
+                                    <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        {isEditingJD ? (
+                                            <div className="flex gap-2">
+                                                <button onClick={() => setIsEditingJD(false)} className="p-2 bg-slate-800 text-white rounded-lg shadow-lg hover:scale-110 transition-transform">
+                                                    <X className="w-4 h-4" />
+                                                </button>
+                                                <button onClick={() => setIsEditingJD(false)} className="p-2 bg-blue-600 text-white rounded-lg shadow-lg hover:scale-110 transition-transform">
+                                                    <CheckCircle2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <button onClick={() => setIsEditingJD(true)} className="p-2 bg-slate-800/80 backdrop-blur-md text-white rounded-lg shadow-lg hover:scale-110 transition-transform border border-white/10">
+                                                <Edit3 className="w-4 h-4" />
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {jobDescription && (
+                                <div className="mt-6 pt-6 border-t border-slate-500/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                                        <span className="text-[10px] font-black uppercase tracking-widest opacity-40">Ready for Deployment</span>
+                                    </div>
+                                    <div className="flex gap-3 w-full sm:w-auto">
+                                        <button
+                                            onClick={() => handlePublish('DRAFT')}
+                                            disabled={loading}
+                                            className="flex-1 sm:flex-none px-5 py-3 rounded-xl border border-slate-500/10 text-[10px] font-black uppercase tracking-widest hover:bg-slate-500/5 transition-colors"
+                                        >
+                                            Store Draft
+                                        </button>
+                                        <button
+                                            onClick={() => handlePublish('ACTIVE')}
+                                            disabled={loading}
+                                            className="flex-1 sm:flex-none px-8 py-3 rounded-xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest shadow-xl shadow-blue-600/20 hover:scale-[1.02] transition-transform"
+                                        >
+                                            🚀 Deploy
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
 
-                {/* Right Column: Output */}
-                <div id="intelligence-results" className="lg:col-span-7 space-y-6">
-                    <div className="card shadow-2xl p-8 border-none min-h-[600px] flex flex-col bg-slate-500/[0.02]">
-                        <div className="flex items-center justify-between mb-8">
-                            <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-3">
-                                <div className="w-1.5 h-6 bg-emerald-500 rounded-full"></div>
-                                Intelligence Results
-                            </h2>
-                            {jobDescription && (
-                                <button onClick={handleDownload} className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-blue-600 hover:opacity-70 transition-opacity">
-                                    <Download className="w-4 h-4" /> Export (.doc)
-                                </button>
-                            )}
-                        </div>
+                {/* Right Column: Candidate Evaluation */}
+                <div className="space-y-6">
+                    <div className="card shadow-2xl p-8 border-none bg-slate-500/[0.02]">
+                        <h2 className="text-lg font-black uppercase tracking-tight mb-8 flex items-center gap-3">
+                            <div className="w-1.5 h-6 bg-indigo-600 rounded-full"></div>
+                            2. Candidate Evaluation
+                        </h2>
 
-                        <div className="flex-grow flex flex-col relative group">
-                            <textarea
-                                value={jobDescription}
-                                onChange={(e) => setJobDescription(e.target.value)}
-                                readOnly={!isEditingJD}
-                                placeholder="Intelligence output will materialize here after parameters are finalized..."
-                                className={`w-full flex-grow rounded-2xl p-8 text-sm leading-relaxed font-medium transition-all resize-none shadow-inner border ${isEditingJD
-                                    ? 'bg-white dark:bg-slate-900 border-blue-500 ring-4 ring-blue-500/10'
-                                    : 'bg-slate-500/5 border-transparent'
-                                    }`}
-                                style={{
-                                    fontFamily: formData.usageType === 'External Job Posting' ? 'inherit' : "'Courier New', Courier, monospace",
-                                    color: 'var(--text)'
-                                }}
+                        {jobDescription ? (
+                            <CandidateEvaluation
+                                jobDescription={jobDescription}
+                                jobTitle={formData.role}
                             />
-
-                            {!jobDescription && (
-                                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-20">
-                                    <FileText className="w-16 h-16 mb-4" />
-                                    <p className="text-[10px] font-black uppercase tracking-widest">Awaiting Simulation</p>
-                                </div>
-                            )}
-
-                            {jobDescription && (
-                                <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    {isEditingJD ? (
-                                        <div className="flex gap-2">
-                                            <button onClick={() => setIsEditingJD(false)} className="p-2 bg-slate-800 text-white rounded-lg shadow-lg hover:scale-110 transition-transform">
-                                                <X className="w-4 h-4" />
-                                            </button>
-                                            <button onClick={() => setIsEditingJD(false)} className="p-2 bg-blue-600 text-white rounded-lg shadow-lg hover:scale-110 transition-transform">
-                                                <CheckCircle2 className="w-4 h-4" />
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <button onClick={() => setIsEditingJD(true)} className="p-2 bg-slate-800/80 backdrop-blur-md text-white rounded-lg shadow-lg hover:scale-110 transition-transform border border-white/10">
-                                            <Edit3 className="w-4 h-4" />
-                                        </button>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-
-                        {jobDescription && (
-                            <div className="mt-10 pt-8 border-t border-slate-500/10 flex flex-col sm:flex-row items-center justify-between gap-6">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-40">Ready for Deployment</span>
-                                </div>
-                                <div className="flex gap-4 w-full sm:w-auto">
-                                    <button
-                                        onClick={() => handlePublish('DRAFT')}
-                                        disabled={loading}
-                                        className="flex-1 sm:flex-none px-6 py-4 rounded-xl border border-slate-500/10 text-[10px] font-black uppercase tracking-widest hover:bg-slate-500/5 transition-colors"
-                                    >
-                                        Store Draft
-                                    </button>
-                                    <button
-                                        onClick={() => handlePublish('ACTIVE')}
-                                        disabled={loading}
-                                        className="flex-1 sm:flex-none px-10 py-4 rounded-xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest shadow-xl shadow-blue-600/20 hover:scale-[1.02] transition-transform"
-                                    >
-                                        🚀 Deploy Archive
-                                    </button>
-                                </div>
+                        ) : (
+                            <div className="flex flex-col items-center justify-center py-20 text-center opacity-40">
+                                <FileText className="w-16 h-16 mb-4" />
+                                <p className="text-sm font-bold">Generate a Job Description First</p>
+                                <p className="text-xs opacity-60 mt-1">CV analysis will be enabled after JD generation</p>
                             </div>
                         )}
                     </div>
@@ -475,3 +497,4 @@ export default function CreateJobPage() {
         </div>
     );
 }
+

@@ -12,6 +12,7 @@ export interface IQuestionAnswer {
 export interface IInterview extends Document {
     candidate: Types.ObjectId;
     interviewer: Types.ObjectId;
+    company: Types.ObjectId;  // For company isolation
     questions: IQuestionAnswer[];
     notes?: string;
     overallScore?: number;
@@ -32,6 +33,11 @@ const interviewSchema = new Schema<IInterview>(
         interviewer: {
             type: Schema.Types.ObjectId,
             ref: 'User',
+            required: true,
+        },
+        company: {
+            type: Schema.Types.ObjectId,
+            ref: 'Company',
             required: true,
         },
         questions: [
@@ -64,6 +70,7 @@ const interviewSchema = new Schema<IInterview>(
 // Indexes
 interviewSchema.index({ candidate: 1 });
 interviewSchema.index({ interviewer: 1 });
+interviewSchema.index({ company: 1 });  // Company isolation index
 interviewSchema.index({ status: 1, scheduledAt: 1 });
 
 export default mongoose.model<IInterview>('Interview', interviewSchema);

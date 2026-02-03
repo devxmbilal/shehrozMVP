@@ -82,9 +82,15 @@ export const candidatesApi = {
             headers: { 'Content-Type': 'multipart/form-data' },
         }),
     analyze: (id: string) => api.post(`/candidates/${id}/analyze`),
+    // Analyze CV directly with job description (no saved job required)
+    analyzeWithDescription: (formData: FormData) =>
+        api.post('/candidates/analyze-direct', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        }),
     updateStage: (id: string, stage: string) =>
         api.put(`/candidates/${id}/stage`, { stage }),
     compare: (jobId: string) => api.get(`/candidates/compare/${jobId}`),
+
 
     // Talent Pool
     getTalentPool: (params?: { search?: string; tags?: string; skills?: string }) =>
