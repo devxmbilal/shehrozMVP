@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import mongoose from 'mongoose';
 import { body, validationResult, param } from 'express-validator';
 import multer from 'multer';
 import { Candidate, Job } from '../models';
@@ -33,7 +34,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
         // Build filter
         const filter: Record<string, unknown> = {};
 
-        if (jobId) {
+        if (jobId && mongoose.Types.ObjectId.isValid(jobId as string)) {
             // Verify job belongs to company
             const job = await Job.findOne({ _id: jobId, company: req.user?.company });
             if (!job) {

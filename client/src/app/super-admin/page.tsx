@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Eye, EyeOff, Shield } from 'lucide-react';
-import { authApi } from '@/lib/api';
 
 export default function SuperAdminLoginPage() {
     const router = useRouter();
@@ -19,14 +18,9 @@ export default function SuperAdminLoginPage() {
         const token = localStorage.getItem('superAdminToken');
         const user = localStorage.getItem('superAdminUser');
         if (token && user) {
-            try {
-                const userData = JSON.parse(user);
-                if (userData.role === 'SUPER_ADMIN') {
-                    router.push('/super-admin/dashboard');
-                }
-            } catch (e) {
-                localStorage.removeItem('superAdminUser');
-                localStorage.removeItem('superAdminToken');
+            const userData = JSON.parse(user);
+            if (userData.role === 'SUPER_ADMIN') {
+                router.push('/super-admin/dashboard');
             }
         }
     }, [router]);
@@ -37,8 +31,17 @@ export default function SuperAdminLoginPage() {
         setLoading(true);
 
         try {
-            const res = await authApi.login({ email, password });
-            const data = res.data;
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password }),
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.error || 'Login failed');
+            }
 
             // Check if user is SUPER_ADMIN
             if (data.user.role !== 'SUPER_ADMIN') {
@@ -56,7 +59,7 @@ export default function SuperAdminLoginPage() {
 
             router.push('/super-admin/dashboard');
         } catch (err: any) {
-            setError(err.response?.data?.error || err.message || 'Login failed');
+            setError(err.message);
         } finally {
             setLoading(false);
         }
