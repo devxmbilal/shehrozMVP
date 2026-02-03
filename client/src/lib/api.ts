@@ -1,14 +1,20 @@
 import axios, { AxiosError, InternalAxiosRequestConfig, AxiosResponse } from 'axios';
 
 const getBaseUrl = () => {
-    if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
     if (typeof window !== 'undefined') {
         const host = window.location.hostname;
-        if (host !== 'localhost' && host !== '127.0.0.1') {
-            return `http://${host}:5005/api`;
+        // If we're not on localhost, use the current host with port 5005
+        if (host && host !== 'localhost' && host !== '127.0.0.1') {
+            const url = `http://${host}:5005/api`;
+            console.log('Using dynamic API URL:', url);
+            return url;
         }
     }
-    return 'http://localhost:5000/api';
+
+    // Fallback to env var or localhost
+    const fallback = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+    if (typeof window !== 'undefined') console.log('Using fallback API URL:', fallback);
+    return fallback;
 };
 
 export const API_URL = getBaseUrl();
