@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Building2, ArrowLeft, User, Mail, Lock, Phone } from 'lucide-react';
+import { API_URL } from '@/lib/api';
 
 export default function NewCompanyPage() {
     const router = useRouter();
@@ -25,7 +26,7 @@ export default function NewCompanyPage() {
 
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies`, {
+            const res = await fetch(`${API_URL}/super-admin/companies`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
