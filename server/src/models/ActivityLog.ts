@@ -3,7 +3,7 @@ import mongoose, { Schema, Document, Types } from 'mongoose';
 export type ActivityAction =
     | 'LOGIN' | 'LOGOUT'
     | 'CREATE_JOB' | 'UPDATE_JOB' | 'DELETE_JOB'
-    | 'UPLOAD_CV' | 'ANALYZE_CV'
+    | 'UPLOAD_CV' | 'ANALYZE_CV' | 'UPDATE_CANDIDATE_STAGE'
     | 'CREATE_INTERVIEW' | 'COMPLETE_INTERVIEW'
     | 'CREATE_USER' | 'UPDATE_USER' | 'DELETE_USER'
     | 'UPDATE_SETTINGS'
@@ -32,7 +32,7 @@ const activityLogSchema = new Schema<IActivityLog>(
             enum: [
                 'LOGIN', 'LOGOUT',
                 'CREATE_JOB', 'UPDATE_JOB', 'DELETE_JOB',
-                'UPLOAD_CV', 'ANALYZE_CV',
+                'UPLOAD_CV', 'ANALYZE_CV', 'UPDATE_CANDIDATE_STAGE',
                 'CREATE_INTERVIEW', 'COMPLETE_INTERVIEW',
                 'CREATE_USER', 'UPDATE_USER', 'DELETE_USER',
                 'UPDATE_SETTINGS',
