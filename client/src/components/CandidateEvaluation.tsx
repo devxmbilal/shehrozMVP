@@ -1,4 +1,5 @@
 import React, { useRef, useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import {
     Upload,
     Linkedin,
@@ -18,12 +19,13 @@ import {
     XCircle,
     Filter
 } from 'lucide-react';
-import { candidatesApi, interviewsApi } from '@/lib/api';
+import { candidatesApi, interviewsApi, assessmentApi } from '@/lib/api';
 import { Job, Candidate } from '@/types';
 import ComparisonChart from '@/components/ComparisonChart';
 import CandidateAnalysisDisplay from './CandidateAnalysisDisplay';
 import InterviewInviteModal from './InterviewInviteModal';
 import CandidateInterviewStatus from './CandidateInterviewStatus';
+import CandidateCard from './CandidateCard';
 
 interface CandidateEvaluationProps {
     job?: Job;
@@ -45,6 +47,7 @@ interface localCandidate extends Partial<Candidate> {
 }
 
 export default function CandidateEvaluation({ job, initialCandidates = [], jobDescription: propJobDescription, jobTitle: propJobTitle }: CandidateEvaluationProps) {
+    const router = useRouter();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [importSource, setImportSource] = useState<ImportSource>('linkedin');
     const [localCandidates, setLocalCandidates] = useState<localCandidate[]>([]);
@@ -116,7 +119,7 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
 
         try {
             const formData = new FormData();
-            formData.append('file', cand.file);
+            formData.append('cv', cand.file);
 
             if (jobId) {
                 // Existing job - use the standard flow
@@ -170,14 +173,27 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
     const handleSelectOfficial = async (candidateId: string) => {
         try {
             setActionLoading(candidateId);
-            await candidatesApi.updateStage(candidateId, 'SCREENING');
-            // Update local state to reflect the stage change
+
+            // 1. Start AI Assessment (this moves stage to AI_INTERVIEW internally & generates questions)
+            await assessmentApi.start(candidateId);
+
+            // 2. Update local state to reflect the stage change immediately
             setServerCandidates(prev => prev.map(c =>
-                c._id === candidateId ? { ...c, stage: 'SCREENING' as any } : c
+                c._id === candidateId ? { ...c, stage: 'AI_INTERVIEW' as any } : c
             ));
+
+            // 3. Redirect to specific assessment results page for this candidate
+            router.push(`/candidates/${candidateId}/assessment`);
+
         } catch (error: any) {
-            console.error('Failed to select candidate:', error);
-            alert('Failed to update candidate stage');
+            console.error('Failed to promote candidate:', error);
+            // Show inline error instead of alert
+            setServerCandidates(prev => prev.map(c =>
+                c._id === candidateId ? {
+                    ...c,
+                    error: error.response?.data?.error || 'Failed to start assessment. Please try again.'
+                } : c
+            ));
         } finally {
             setActionLoading(null);
         }
@@ -197,7 +213,7 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
             setServerCandidates(prev => prev.filter(c => c._id !== candidate._id));
         } catch (error: any) {
             console.error('Failed to reject candidate:', error);
-            alert('Failed to reject candidate');
+            console.error('Failed to reject candidate');
         } finally {
             setActionLoading(null);
         }
@@ -226,10 +242,10 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
 
             setShowInviteModal(false);
             setSelectedCandidateForInvite(null);
-            alert(`Interview invitation sent to ${email}!`);
+            console.log(`Interview invitation sent to ${email}!`);
         } catch (error: any) {
             console.error('Failed to send invite:', error);
-            alert('Failed to send interview invitation');
+            console.error('Failed to send interview invitation');
         } finally {
             setActionLoading(null);
         }
@@ -244,7 +260,7 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
             ));
         } catch (error: any) {
             console.error('Failed to move to manual interview:', error);
-            alert('Failed to move candidate to manual interview');
+            console.error('Failed to move candidate to manual interview');
         } finally {
             setActionLoading(null);
         }
@@ -432,126 +448,159 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
                     <span className="text-[10px] font-black opacity-20 italic hidden sm:inline">{allCandidates.length} Total Identified</span>
                 </div>
 
-                {allCandidates.map((cand) => (
-                    <div key={cand.localId} className="group">
-                        <div
-                            className={`p-6 sm:p-8 rounded-[2rem] border transition-all cursor-pointer flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-6 relative overflow-hidden ${expandedCandidateId === cand.localId
-                                ? 'bg-slate-500/10 border-blue-500/30 shadow-2xl ring-1 ring-blue-500/20'
-                                : 'bg-slate-500/[0.02] border-slate-500/10 hover:border-blue-500/20 hover:bg-slate-500/[0.04]'
-                                }`}
-                            onClick={() => cand.status === 'completed' && setExpandedCandidateId(expandedCandidateId === cand.localId ? null : cand.localId)}
-                        >
-                            {/* Status indicator on the left side of completed cards */}
-                            {cand.status === 'completed' && (
-                                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-blue-600 to-indigo-600 opacity-60 group-hover:opacity-100 transition-opacity"></div>
-                            )}
+                {allCandidates.map((cand) => {
+                    const score = cand.compatibilityScore || 0;
+                    const scoreColor = score >= 75 ? 'green' : score >= 50 ? 'yellow' : score >= 40 ? 'orange' : 'red';
 
-                            <div className="flex items-center gap-4 sm:gap-8 flex-1 min-w-0">
-                                <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110 ${cand.status === 'completed' ? 'bg-blue-600/10 border border-blue-600/20' :
-                                    cand.status === 'error' ? 'bg-red-500/10 border border-red-500/20' :
-                                        'bg-slate-500/5'
-                                    }`}>
-                                    {cand.status === 'completed' ? (
-                                        <div className="text-blue-600 font-black text-xs sm:text-sm tracking-tighter">{(cand.compatibilityScore || 0)}%</div>
-                                    ) : cand.status === 'error' ? (
-                                        <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6 text-red-500" />
-                                    ) : (
-                                        <div className="relative">
-                                            <Loader2 className="w-5 h-5 sm:w-6 sm:h-6 animate-spin text-blue-600" />
-                                            <div className="absolute inset-0 bg-blue-600/20 blur-lg animate-pulse rounded-full"></div>
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="flex-1 min-w-0">
-                                    <h4 className="font-black uppercase text-sm sm:text-base tracking-tight truncate mb-1" style={{ color: 'var(--text)' }}>
-                                        {cand.name || ('file' in cand ? cand.file?.name : 'Initializing Node...')}
-                                    </h4>
-                                    <div className="flex flex-wrap items-center gap-2 sm:gap-4">
-                                        <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest ${cand.status === 'completed' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' :
-                                            cand.status === 'error' ? 'bg-red-500 text-white' :
-                                                'bg-slate-500/20 text-slate-500'
+                    return (
+                        <div key={cand.localId} className="group">
+                            {/* Collapsed Card - Clean Professional Layout */}
+                            <div
+                                className={`rounded-2xl border-2 transition-all cursor-pointer overflow-hidden ${expandedCandidateId === cand.localId
+                                    ? 'bg-slate-500/10 border-blue-500/40 shadow-2xl'
+                                    : 'bg-slate-500/[0.02] border-slate-500/10 hover:border-blue-500/30 hover:bg-slate-500/[0.05]'
+                                    }`}
+                                onClick={() => cand.status === 'completed' && setExpandedCandidateId(expandedCandidateId === cand.localId ? null : cand.localId)}
+                            >
+                                {/* Main Content */}
+                                <div className="p-4 sm:p-5">
+                                    {/* Row 1: Score + Name */}
+                                    <div className="flex items-center gap-4 mb-3">
+                                        {/* Score Badge */}
+                                        <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex-shrink-0 flex items-center justify-center ${cand.status === 'completed'
+                                            ? scoreColor === 'green' ? 'bg-green-600/10 border-2 border-green-500/30'
+                                                : scoreColor === 'yellow' ? 'bg-yellow-600/10 border-2 border-yellow-500/30'
+                                                    : scoreColor === 'orange' ? 'bg-orange-600/10 border-2 border-orange-500/30'
+                                                        : 'bg-red-600/10 border-2 border-red-500/30'
+                                            : cand.status === 'error' ? 'bg-red-500/10 border-2 border-red-500/20'
+                                                : 'bg-slate-500/10 border-2 border-slate-500/20'
                                             }`}>
-                                            <div className={`w-1 h-1 rounded-full ${cand.status === 'completed' ? 'bg-white animate-pulse' : 'bg-current opacity-40'}`}></div>
-                                            {cand.status}
+                                            {cand.status === 'completed' ? (
+                                                <span className={`text-xl sm:text-2xl font-black ${scoreColor === 'green' ? 'text-green-600'
+                                                    : scoreColor === 'yellow' ? 'text-yellow-600'
+                                                        : scoreColor === 'orange' ? 'text-orange-600'
+                                                            : 'text-red-600'
+                                                    }`}>{score}%</span>
+                                            ) : cand.status === 'error' ? (
+                                                <AlertCircle className="w-6 h-6 text-red-500" />
+                                            ) : (
+                                                <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+                                            )}
                                         </div>
-                                        {('error' in cand && cand.error) && (
-                                            <span className="text-[9px] font-bold text-red-500 italic truncate opacity-70">
-                                                !! {cand.error}
+
+                                        {/* Name */}
+                                        <div className="flex-1 min-w-0">
+                                            <h4 className="font-black uppercase text-sm sm:text-base tracking-tight truncate" style={{ color: 'var(--text)' }}>
+                                                {cand.name || ('file' in cand ? cand.file?.name : 'Processing...')}
+                                            </h4>
+                                        </div>
+
+                                        {/* Expand Chevron */}
+                                        {cand.status === 'completed' && (
+                                            <div className={`p-2 rounded-lg transition-all flex-shrink-0 ${expandedCandidateId === cand.localId
+                                                ? 'bg-blue-600/20 rotate-180'
+                                                : 'bg-slate-500/10 group-hover:bg-blue-600/10'
+                                                }`}>
+                                                <ChevronDown className={`w-4 h-4 ${expandedCandidateId === cand.localId ? 'text-blue-600' : 'opacity-50'}`} />
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Row 2: Status Badges */}
+                                    <div className="flex flex-wrap items-center gap-2 mb-3">
+                                        {/* Status Badge */}
+                                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[8px] font-black uppercase tracking-widest ${cand.status === 'completed' ? 'bg-blue-600 text-white'
+                                            : cand.status === 'error' ? 'bg-red-500 text-white'
+                                                : 'bg-slate-500/20'
+                                            }`}>
+                                            <div className={`w-1.5 h-1.5 rounded-full ${cand.status === 'completed' ? 'bg-white animate-pulse' : 'bg-current'}`}></div>
+                                            {cand.status}
+                                        </span>
+
+                                        {/* Score Category Badge */}
+                                        {cand.status === 'completed' && (
+                                            <span className={`px-2.5 py-1 rounded-lg text-[8px] font-black uppercase tracking-widest ${scoreColor === 'green' ? 'bg-green-600/20 text-green-600'
+                                                : scoreColor === 'yellow' ? 'bg-yellow-600/20 text-yellow-600'
+                                                    : scoreColor === 'orange' ? 'bg-orange-600/20 text-orange-600'
+                                                        : 'bg-red-600/20 text-red-600'
+                                                }`}>
+                                                {scoreColor === 'green' ? 'Excellent Match'
+                                                    : scoreColor === 'yellow' ? 'Good Potential'
+                                                        : scoreColor === 'orange' ? 'Moderate Fit'
+                                                            : 'Low Match'}
                                             </span>
                                         )}
+
+                                        {/* Error Message */}
+                                        {'error' in cand && cand.error && (
+                                            <span className="text-[8px] font-bold text-red-500 italic truncate">
+                                                {cand.error}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {/* Row 3: Action Buttons */}
+                                    <div className="flex items-center gap-2 pt-3 border-t border-slate-500/10">
+                                        {cand.status === 'pending' && (
+                                            <>
+                                                <button
+                                                    onClick={(e) => { e.stopPropagation(); handleEvaluate(cand); }}
+                                                    className="flex-1 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[9px] font-black uppercase tracking-widest shadow-lg shadow-blue-600/30 hover:bg-blue-700 transition-all text-center"
+                                                >
+                                                    Evaluate
+                                                </button>
+                                                <button
+                                                    onClick={(e) => { e.stopPropagation(); handleDeleteLocal(cand.localId); }}
+                                                    className="p-2.5 rounded-xl hover:bg-red-500/20 text-slate-500 hover:text-red-500 transition-all"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </>
+                                        )}
+
                                         {cand.status === 'completed' && (
-                                            <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-widest opacity-30 italic">Validated Response</span>
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    if (cand._id) handleSelectOfficial(cand._id);
+                                                }}
+                                                className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-[9px] font-black uppercase tracking-widest shadow-lg shadow-emerald-600/30 hover:bg-emerald-700 transition-all flex items-center justify-center gap-2"
+                                            >
+                                                🚀 Promote Entity
+                                            </button>
                                         )}
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center justify-end gap-3 sm:gap-6 mt-4 lg:mt-0">
-                                {cand.status === 'pending' && (
-                                    <div className="flex items-center gap-3 w-full sm:w-auto">
-                                        <button
-                                            onClick={(e) => { e.stopPropagation(); handleEvaluate(cand); }}
-                                            className="flex-1 sm:flex-none p-3 sm:p-4 px-6 sm:px-8 rounded-2xl bg-blue-600 text-white text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] shadow-xl shadow-blue-600/30 hover:scale-105 active:scale-95 transition-all"
-                                        >
-                                            Evaluate Node
-                                        </button>
-                                        <button
-                                            onClick={(e) => { e.stopPropagation(); handleDeleteLocal(cand.localId); }}
-                                            className="p-3 sm:p-3.5 hover:bg-red-500 text-slate-500 hover:text-white rounded-xl transition-all border border-transparent hover:border-white/10"
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </button>
-                                    </div>
-                                )}
-                                {cand.status === 'completed' && (
-                                    <div className="flex items-center gap-3 sm:gap-6 w-full sm:w-auto justify-between sm:justify-end">
-                                        <button
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                if (cand._id) handleSelectOfficial(cand._id);
-                                            }}
-                                            className="flex-1 sm:flex-none p-3 sm:p-4 px-6 sm:px-8 rounded-2xl bg-emerald-600/10 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] border border-emerald-600/30 hover:shadow-2xl hover:shadow-emerald-600/30 hover:scale-105 active:scale-95"
-                                        >
-                                            🚀 Promote Entity
-                                        </button>
-                                        <div className={`p-2 rounded-xl bg-slate-500/5 transition-all ${expandedCandidateId === cand.localId ? 'rotate-180 bg-blue-600/10' : 'group-hover:bg-blue-600/5'}`}>
-                                            <ChevronDown className={`w-4 h-4 sm:w-5 sm:h-5 ${expandedCandidateId === cand.localId ? 'text-blue-600' : 'opacity-40'}`} />
+
+                            {/* Expanded Detail */}
+                            {expandedCandidateId === cand.localId && cand.status === 'completed' && (
+                                <div className="mt-6 animate-fadeIn">
+                                    {/* Show Interview Status for candidates in interview stages */}
+                                    {(cand.stage === 'AI_INTERVIEW' || cand.stage === 'MANUAL_INTERVIEW') && (
+                                        <div className="mb-6">
+                                            <CandidateInterviewStatus
+                                                candidate={cand as Candidate}
+                                                onMoveToManual={cand.stage === 'AI_INTERVIEW' ? handleMoveToManual : undefined}
+                                                isLoading={actionLoading === cand._id}
+                                            />
                                         </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
+                                    )}
 
-                        {/* Expanded Detail */}
-                        {expandedCandidateId === cand.localId && cand.status === 'completed' && (
-                            <div className="mt-6 sm:mt-8 p-6 sm:p-10 bg-slate-500/[0.04] rounded-[2.5rem] border border-blue-500/20 animate-slideDown overflow-hidden shadow-2xl relative">
-                                <div className="absolute top-0 right-0 p-8 opacity-5 hidden sm:block">
-                                    <Brain className="w-32 h-32" />
+                                    <CandidateCard
+                                        candidate={cand}
+                                        onSelect={cand.stage !== 'AI_INTERVIEW' && cand.stage !== 'MANUAL_INTERVIEW' && cand.stage !== 'SELECTED' && cand.stage !== 'REJECTED' ? handleSelectCandidate : undefined}
+                                        onReject={cand.stage !== 'AI_INTERVIEW' && cand.stage !== 'MANUAL_INTERVIEW' && cand.stage !== 'SELECTED' && cand.stage !== 'REJECTED' ? handleRejectCandidate : undefined}
+                                        isExpanded={true}
+                                        onToggleExpand={() => setExpandedCandidateId(null)}
+                                        actionLoading={actionLoading === cand._id}
+                                    />
                                 </div>
-
-                                {/* Show Interview Status for candidates in interview stages */}
-                                {(cand.stage === 'AI_INTERVIEW' || cand.stage === 'MANUAL_INTERVIEW') && (
-                                    <div className="mb-8">
-                                        <CandidateInterviewStatus
-                                            candidate={cand as Candidate}
-                                            onMoveToManual={cand.stage === 'AI_INTERVIEW' ? handleMoveToManual : undefined}
-                                            isLoading={actionLoading === cand._id}
-                                        />
-                                    </div>
-                                )}
-
-                                <CandidateAnalysisDisplay
-                                    candidate={cand as Candidate}
-                                    onSelect={handleSelectCandidate}
-                                    onReject={handleRejectCandidate}
-                                    isLoading={actionLoading === cand._id}
-                                    showActions={cand.stage !== 'AI_INTERVIEW' && cand.stage !== 'MANUAL_INTERVIEW' && cand.stage !== 'SELECTED' && cand.stage !== 'REJECTED'}
-                                />
-                            </div>
-                        )}
-                    </div>
-                ))}
+                            )}
+                        </div>
+                    );
+                })}
 
                 {allCandidates.length === 0 && (
                     <div className="text-center py-24 sm:py-32 border-2 border-dashed border-slate-500/10 rounded-[3rem] bg-slate-500/[0.01]">

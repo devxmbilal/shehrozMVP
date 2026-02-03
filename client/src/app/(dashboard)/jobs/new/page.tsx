@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import SearchableSelect from '@/components/SearchableSelect';
 import CandidateEvaluation from '@/components/CandidateEvaluation';
+import JobDescriptionDisplay from '@/components/JobDescriptionDisplay';
 
 const industries = [
     'Information Technology',
@@ -386,85 +387,32 @@ export default function CreateJobPage() {
                             </div>
                         </form>
 
+
                         {/* Intelligence Results - now part of left column */}
                         <div id="intelligence-results" className="mt-8">
-                            <div className="flex items-center justify-between mb-4">
-                                <h3 className="text-sm font-black uppercase tracking-tight flex items-center gap-2 opacity-60">
-                                    <div className="w-1 h-4 bg-emerald-500 rounded-full"></div>
-                                    Output Document
-                                </h3>
-                                {jobDescription && (
-                                    <button onClick={handleDownload} className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-blue-600 hover:opacity-70 transition-opacity">
-                                        <Download className="w-4 h-4" /> Export (.doc)
-                                    </button>
-                                )}
-                            </div>
-
-                            <div className="relative group">
-                                <textarea
-                                    value={jobDescription}
-                                    onChange={(e) => setJobDescription(e.target.value)}
-                                    readOnly={!isEditingJD}
-                                    placeholder="Intelligence output will materialize here after parameters are finalized..."
-                                    className={`w-full min-h-[250px] rounded-2xl p-6 text-sm leading-relaxed font-medium transition-all resize-none shadow-inner border ${isEditingJD
-                                        ? 'bg-white dark:bg-slate-900 border-blue-500 ring-4 ring-blue-500/10'
-                                        : 'bg-slate-500/5 border-transparent'
-                                        }`}
-                                    style={{
-                                        fontFamily: formData.usageType === 'External Job Posting' ? 'inherit' : "'Courier New', Courier, monospace",
-                                        color: 'var(--text)'
-                                    }}
-                                />
-
-                                {!jobDescription && (
-                                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-20">
-                                        <FileText className="w-12 h-12 mb-2" />
-                                        <p className="text-[10px] font-black uppercase tracking-widest">Awaiting Simulation</p>
-                                    </div>
-                                )}
-
-                                {jobDescription && (
-                                    <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        {isEditingJD ? (
-                                            <div className="flex gap-2">
-                                                <button onClick={() => setIsEditingJD(false)} className="p-2 bg-slate-800 text-white rounded-lg shadow-lg hover:scale-110 transition-transform">
-                                                    <X className="w-4 h-4" />
-                                                </button>
-                                                <button onClick={() => setIsEditingJD(false)} className="p-2 bg-blue-600 text-white rounded-lg shadow-lg hover:scale-110 transition-transform">
-                                                    <CheckCircle2 className="w-4 h-4" />
-                                                </button>
-                                            </div>
-                                        ) : (
-                                            <button onClick={() => setIsEditingJD(true)} className="p-2 bg-slate-800/80 backdrop-blur-md text-white rounded-lg shadow-lg hover:scale-110 transition-transform border border-white/10">
-                                                <Edit3 className="w-4 h-4" />
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
+                            <JobDescriptionDisplay
+                                jobDescription={jobDescription}
+                                formData={formData}
+                                onDownload={handleDownload}
+                                onUpdate={(newDesc) => setJobDescription(newDesc)}
+                            />
 
                             {jobDescription && (
-                                <div className="mt-6 pt-6 border-t border-slate-500/10 flex flex-col sm:flex-row items-center justify-between gap-4">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-                                        <span className="text-[10px] font-black uppercase tracking-widest opacity-40">Ready for Deployment</span>
-                                    </div>
-                                    <div className="flex gap-3 w-full sm:w-auto">
-                                        <button
-                                            onClick={() => handlePublish('DRAFT')}
-                                            disabled={loading}
-                                            className="flex-1 sm:flex-none px-5 py-3 rounded-xl border border-slate-500/10 text-[10px] font-black uppercase tracking-widest hover:bg-slate-500/5 transition-colors"
-                                        >
-                                            Store Draft
-                                        </button>
-                                        <button
-                                            onClick={() => handlePublish('ACTIVE')}
-                                            disabled={loading}
-                                            className="flex-1 sm:flex-none px-8 py-3 rounded-xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest shadow-xl shadow-blue-600/20 hover:scale-[1.02] transition-transform"
-                                        >
-                                            🚀 Deploy
-                                        </button>
-                                    </div>
+                                <div className="mt-6 flex gap-3 w-full">
+                                    <button
+                                        onClick={() => handlePublish('DRAFT')}
+                                        disabled={loading}
+                                        className="flex-1 px-5 py-3 rounded-xl border border-slate-500/10 text-[10px] font-black uppercase tracking-widest hover:bg-slate-500/5 transition-colors"
+                                    >
+                                        Store Draft
+                                    </button>
+                                    <button
+                                        onClick={() => handlePublish('ACTIVE')}
+                                        disabled={loading}
+                                        className="flex-1 px-8 py-3 rounded-xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest shadow-xl shadow-blue-600/20 hover:scale-[1.02] transition-transform"
+                                    >
+                                        🚀 Deploy
+                                    </button>
                                 </div>
                             )}
                         </div>
@@ -481,6 +429,7 @@ export default function CreateJobPage() {
 
                         {jobDescription ? (
                             <CandidateEvaluation
+                                job={generatedJob?.job}
                                 jobDescription={jobDescription}
                                 jobTitle={formData.role}
                             />
