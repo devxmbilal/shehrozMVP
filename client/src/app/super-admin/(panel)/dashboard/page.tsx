@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Building2, Users, Briefcase, FileText, DollarSign, TrendingUp, ArrowUpRight, Plus, RefreshCw } from 'lucide-react';
+import { API_URL } from '@/lib/api';
 
 interface DashboardStats {
     companies: { total: number; active: number; inactive: number };
@@ -31,7 +32,7 @@ export default function SuperAdminDashboard() {
     const fetchData = async () => {
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/dashboard`, {
+            const res = await fetch(`${API_URL}/super-admin/dashboard`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
