@@ -11,7 +11,12 @@ router.use(authMiddleware);
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const { status, candidateId } = req.query;
-        const filter: Record<string, unknown> = { interviewer: req.user?._id };
+
+        // Filter by company via candidate's job
+        const filter: Record<string, unknown> = {
+            interviewer: req.user?._id,
+            company: req.user?.company  // Company filter for isolation
+        };
 
         if (status) filter.status = status;
         if (candidateId) filter.candidate = candidateId;
@@ -26,6 +31,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
         res.status(500).json({ error: 'Failed to fetch interviews' });
     }
 });
+
 
 // Get single interview
 router.get('/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
@@ -100,10 +106,12 @@ router.post(
             const interview = new Interview({
                 candidate: candidateId,
                 interviewer: req.user?._id,
+                company: req.user?.company,  // Company for isolation
                 questions,
                 scheduledAt: scheduledAt ? new Date(scheduledAt) : undefined,
                 status: 'SCHEDULED',
             });
+
 
             await interview.save();
 

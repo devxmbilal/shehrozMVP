@@ -10,16 +10,27 @@ import {
     AlertCircle,
     CheckCircle2,
     Loader2,
-    FileText
+    FileText,
+    Bot,
+    User,
+    Users,
+    Clock,
+    XCircle,
+    Filter
 } from 'lucide-react';
-import { candidatesApi } from '@/lib/api';
+import { candidatesApi, interviewsApi } from '@/lib/api';
 import { Job, Candidate } from '@/types';
 import ComparisonChart from '@/components/ComparisonChart';
 import CandidateAnalysisDisplay from './CandidateAnalysisDisplay';
+import InterviewInviteModal from './InterviewInviteModal';
+import CandidateInterviewStatus from './CandidateInterviewStatus';
 
 interface CandidateEvaluationProps {
-    job: Job;
-    initialCandidates: Candidate[];
+    job?: Job;
+    initialCandidates?: Candidate[];
+    // For use when job is not yet saved
+    jobDescription?: string;
+    jobTitle?: string;
 }
 
 type ImportSource = 'linkedin' | 'email';
@@ -33,23 +44,47 @@ interface localCandidate extends Partial<Candidate> {
     progress?: number;
 }
 
-export default function CandidateEvaluation({ job, initialCandidates }: CandidateEvaluationProps) {
+export default function CandidateEvaluation({ job, initialCandidates = [], jobDescription: propJobDescription, jobTitle: propJobTitle }: CandidateEvaluationProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [importSource, setImportSource] = useState<ImportSource>('linkedin');
     const [localCandidates, setLocalCandidates] = useState<localCandidate[]>([]);
     const [expandedCandidateId, setExpandedCandidateId] = useState<string | null>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [serverCandidates, setServerCandidates] = useState<Candidate[]>(initialCandidates);
+    const [activeStageFilter, setActiveStageFilter] = useState<string>('ALL');
 
-    // Combine server candidates and local pending ones
+    // Modal states
+    const [showInviteModal, setShowInviteModal] = useState(false);
+    const [selectedCandidateForInvite, setSelectedCandidateForInvite] = useState<Candidate | null>(null);
+    const [actionLoading, setActionLoading] = useState<string | null>(null); // candidateId being processed
+
+    // Derive title and description from job or props
+    const jobTitle = job?.title || propJobTitle || '';
+    const jobDescription = job?.description || propJobDescription || '';
+    const jobId = job?._id || null;
+    const hasJobData = Boolean(jobDescription);
+
+    // Stage filter tabs
+    const stageTabs = [
+        { id: 'ALL', label: 'All', icon: Users, count: serverCandidates.length },
+        { id: 'SOURCING', label: 'New', icon: Search, count: serverCandidates.filter(c => c.stage === 'SOURCING').length },
+        { id: 'SCREENING', label: 'Screening', icon: Filter, count: serverCandidates.filter(c => c.stage === 'SCREENING').length },
+        { id: 'AI_INTERVIEW', label: 'AI Interview', icon: Bot, count: serverCandidates.filter(c => c.stage === 'AI_INTERVIEW').length },
+        { id: 'MANUAL_INTERVIEW', label: 'Manual', icon: User, count: serverCandidates.filter(c => c.stage === 'MANUAL_INTERVIEW').length },
+        { id: 'SELECTED', label: 'Selected', icon: CheckCircle2, count: serverCandidates.filter(c => c.stage === 'SELECTED').length },
+    ];
+
+    // Combine server candidates and local pending ones, filtered by stage
     const allCandidates = useMemo(() => {
-        const serverMapped = serverCandidates.map(c => ({
-            ...c,
-            localId: c._id,
-            status: 'completed' as const
-        }));
+        const serverMapped = serverCandidates
+            .filter(c => activeStageFilter === 'ALL' || c.stage === activeStageFilter)
+            .map(c => ({
+                ...c,
+                localId: c._id,
+                status: 'completed' as const
+            }));
         return [...localCandidates, ...serverMapped];
-    }, [localCandidates, serverCandidates]);
+    }, [localCandidates, serverCandidates, activeStageFilter]);
 
     const handleFileDrop = (e: React.DragEvent) => {
         e.preventDefault();
@@ -73,7 +108,7 @@ export default function CandidateEvaluation({ job, initialCandidates }: Candidat
     };
 
     const handleEvaluate = async (cand: localCandidate) => {
-        if (!cand.file) return;
+        if (!cand.file || !hasJobData) return;
 
         setLocalCandidates(prev => prev.map(c =>
             c.localId === cand.localId ? { ...c, status: 'uploading' } : c
@@ -82,23 +117,43 @@ export default function CandidateEvaluation({ job, initialCandidates }: Candidat
         try {
             const formData = new FormData();
             formData.append('file', cand.file);
-            formData.append('jobId', job._id);
 
-            // 1. Upload
-            const uploadRes = await candidatesApi.upload(formData);
-            const newCandidate = uploadRes.data.candidate;
+            if (jobId) {
+                // Existing job - use the standard flow
+                formData.append('jobId', jobId);
 
-            setLocalCandidates(prev => prev.map(c =>
-                c.localId === cand.localId ? { ...c, status: 'evaluating', _id: newCandidate._id } : c
-            ));
+                // 1. Upload
+                const uploadRes = await candidatesApi.upload(formData);
+                const newCandidate = uploadRes.data.candidate;
 
-            // 2. Analyze
-            const analyzeRes = await candidatesApi.analyze(newCandidate._id);
-            const analyzedCandidate = analyzeRes.data.candidate;
+                setLocalCandidates(prev => prev.map(c =>
+                    c.localId === cand.localId ? { ...c, status: 'evaluating', _id: newCandidate._id } : c
+                ));
 
-            // 3. Move to server list and remove from local
-            setServerCandidates(prev => [analyzedCandidate, ...prev]);
-            setLocalCandidates(prev => prev.filter(c => c.localId !== cand.localId));
+                // 2. Analyze
+                const analyzeRes = await candidatesApi.analyze(newCandidate._id);
+                const analyzedCandidate = analyzeRes.data.candidate;
+
+                // 3. Move to server list and remove from local
+                setServerCandidates(prev => [analyzedCandidate, ...prev]);
+                setLocalCandidates(prev => prev.filter(c => c.localId !== cand.localId));
+            } else {
+                // No saved job yet - analyze directly with job description
+                formData.append('jobDescription', jobDescription);
+                formData.append('jobTitle', jobTitle);
+
+                setLocalCandidates(prev => prev.map(c =>
+                    c.localId === cand.localId ? { ...c, status: 'evaluating' } : c
+                ));
+
+                // Use the direct analysis endpoint
+                const analyzeRes = await candidatesApi.analyzeWithDescription(formData);
+                const analyzedCandidate = analyzeRes.data.candidate;
+
+                // Move to server list (these will be local only until job is saved)
+                setServerCandidates(prev => [analyzedCandidate, ...prev]);
+                setLocalCandidates(prev => prev.filter(c => c.localId !== cand.localId));
+            }
 
         } catch (err: any) {
             setLocalCandidates(prev => prev.map(c =>
@@ -111,15 +166,87 @@ export default function CandidateEvaluation({ job, initialCandidates }: Candidat
         }
     };
 
+
     const handleSelectOfficial = async (candidateId: string) => {
         try {
+            setActionLoading(candidateId);
             await candidatesApi.updateStage(candidateId, 'SCREENING');
-            // Remove from the local list since they are now officially in the main candidate pipeline
-            setServerCandidates(prev => prev.filter(c => c._id !== candidateId));
-            alert('Candidate successfully moved to Screening phase!');
+            // Update local state to reflect the stage change
+            setServerCandidates(prev => prev.map(c =>
+                c._id === candidateId ? { ...c, stage: 'SCREENING' as any } : c
+            ));
         } catch (error: any) {
             console.error('Failed to select candidate:', error);
             alert('Failed to update candidate stage');
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+    const handleSelectCandidate = (candidate: Candidate) => {
+        // Open invite modal when selecting
+        setSelectedCandidateForInvite(candidate);
+        setShowInviteModal(true);
+    };
+
+    const handleRejectCandidate = async (candidate: Candidate) => {
+        try {
+            setActionLoading(candidate._id);
+            await candidatesApi.updateStage(candidate._id, 'REJECTED');
+            // Remove from list or mark as rejected
+            setServerCandidates(prev => prev.filter(c => c._id !== candidate._id));
+        } catch (error: any) {
+            console.error('Failed to reject candidate:', error);
+            alert('Failed to reject candidate');
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+    const handleSendInvite = async (candidateId: string, email: string, interviewType: 'AI' | 'MANUAL') => {
+        try {
+            setActionLoading(candidateId);
+
+            // Update candidate stage based on interview type
+            const newStage = interviewType === 'AI' ? 'AI_INTERVIEW' : 'MANUAL_INTERVIEW';
+            await candidatesApi.updateStage(candidateId, newStage);
+
+            // Create interview record
+            if (jobId) {
+                await interviewsApi.create({
+                    candidateId,
+                    scheduledAt: new Date().toISOString(),
+                });
+            }
+
+            // Update local state
+            setServerCandidates(prev => prev.map(c =>
+                c._id === candidateId ? { ...c, stage: newStage as any, email } : c
+            ));
+
+            setShowInviteModal(false);
+            setSelectedCandidateForInvite(null);
+            alert(`Interview invitation sent to ${email}!`);
+        } catch (error: any) {
+            console.error('Failed to send invite:', error);
+            alert('Failed to send interview invitation');
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+    const handleMoveToManual = async (candidateId: string) => {
+        try {
+            setActionLoading(candidateId);
+            await candidatesApi.updateStage(candidateId, 'MANUAL_INTERVIEW');
+            setServerCandidates(prev => prev.map(c =>
+                c._id === candidateId ? { ...c, stage: 'MANUAL_INTERVIEW' as any } : c
+            ));
+        } catch (error: any) {
+            console.error('Failed to move to manual interview:', error);
+            alert('Failed to move candidate to manual interview');
+        } finally {
+            setActionLoading(null);
         }
     };
 
@@ -133,38 +260,79 @@ export default function CandidateEvaluation({ job, initialCandidates }: Candidat
 
     return (
         <div className="space-y-8 animate-fadeIn">
-            <h2 className="text-3xl font-black uppercase tracking-tight flex items-center gap-4">
-                <div className="w-1.5 h-8 bg-gradient-to-b from-blue-600 to-indigo-600 rounded-full shadow-[0_0_10px_rgba(37,99,235,0.4)]"></div>
-                High-Fidelity Evaluation
-            </h2>
+            {/* Header Section */}
+            <div className="space-y-3">
+                <h2 className="text-3xl font-black uppercase tracking-tight flex items-center gap-4">
+                    <div className="w-1.5 h-8 bg-gradient-to-b from-blue-600 to-indigo-600 rounded-full shadow-[0_0_10px_rgba(37,99,235,0.4)]"></div>
+                    High-Fidelity Evaluation
+                </h2>
 
-            <p className="text-sm font-medium italic opacity-60 flex items-center gap-2">
-                Scanning candidates for:
-                <span className="p-1 px-3 bg-blue-600/10 text-blue-600 not-italic font-black rounded-lg border border-blue-600/10">
-                    {job.title}
-                </span>
-            </p>
+                <p className="text-sm font-medium italic opacity-60 flex items-center gap-2 flex-wrap">
+                    {jobTitle ? (
+                        <>
+                            Scanning candidates for:
+                            <span className="p-1 px-3 bg-blue-600/10 text-blue-600 not-italic font-black rounded-lg border border-blue-600/10">
+                                {jobTitle}
+                            </span>
+                        </>
+                    ) : (
+                        'Generate a job description to begin evaluation'
+                    )}
+                </p>
+            </div>
+
+            {/* Stage Filter Tabs */}
+            {serverCandidates.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                    {stageTabs.map(tab => {
+                        const TabIcon = tab.icon;
+                        const isActive = activeStageFilter === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                onClick={() => setActiveStageFilter(tab.id)}
+                                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${isActive
+                                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
+                                    : 'bg-slate-500/10 border border-slate-500/10 opacity-60 hover:opacity-100'
+                                    }`}
+                            >
+                                <TabIcon className="w-4 h-4" />
+                                {tab.label}
+                                {tab.count > 0 && (
+                                    <span className={`px-1.5 py-0.5 rounded-md text-[8px] ${isActive ? 'bg-white/20' : 'bg-slate-500/20'
+                                        }`}>
+                                        {tab.count}
+                                    </span>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
 
             {/* Import Source Selector */}
             <div className="bg-slate-500/[0.03] p-6 sm:p-10 rounded-[2.5rem] border border-slate-500/10 shadow-inner relative overflow-hidden group">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-blue-600/5 rounded-full blur-[100px] -mr-32 -mt-32"></div>
-                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] opacity-30 mb-8">Ingestion Channels</h3>
 
-                <div className="flex flex-col sm:flex-row p-1.5 bg-slate-500/5 rounded-[2rem] sm:rounded-2xl mb-10 w-full sm:w-fit backdrop-blur-sm border border-slate-500/5 gap-1 sm:gap-0">
+                {/* Ingestion Channels Label */}
+                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] opacity-30 mb-6">Ingestion Channels</h3>
+
+                {/* Channel Buttons - Now with better wrapping */}
+                <div className="flex flex-wrap gap-3 mb-10">
                     <button
                         onClick={() => setImportSource('linkedin')}
-                        className={`flex items-center justify-center gap-3 px-6 sm:px-8 py-4 rounded-xl sm:rounded-xl transition-all text-[10px] font-black uppercase tracking-widest ${importSource === 'linkedin'
-                            ? 'bg-blue-600 text-white shadow-2xl shadow-blue-600/30 ring-1 ring-white/20 sm:scale-105'
-                            : 'opacity-40 hover:opacity-100 hover:bg-slate-500/5'
+                        className={`flex items-center gap-3 px-6 py-4 rounded-xl transition-all text-[10px] font-black uppercase tracking-widest whitespace-nowrap ${importSource === 'linkedin'
+                            ? 'bg-blue-600 text-white shadow-2xl shadow-blue-600/30 ring-1 ring-white/20 scale-105'
+                            : 'bg-slate-500/5 border border-slate-500/10 opacity-60 hover:opacity-100 hover:bg-slate-500/10'
                             }`}
                     >
                         <Linkedin className="w-4 h-4" /> Personnel Radar
                     </button>
                     <button
                         onClick={() => setImportSource('email')}
-                        className={`flex items-center justify-center gap-3 px-6 sm:px-8 py-4 rounded-xl sm:rounded-xl transition-all text-[10px] font-black uppercase tracking-widest ${importSource === 'email'
-                            ? 'bg-emerald-600 text-white shadow-2xl shadow-emerald-600/30 ring-1 ring-white/20 sm:scale-105'
-                            : 'opacity-40 hover:opacity-100 hover:bg-slate-500/5'
+                        className={`flex items-center gap-3 px-6 py-4 rounded-xl transition-all text-[10px] font-black uppercase tracking-widest whitespace-nowrap ${importSource === 'email'
+                            ? 'bg-emerald-600 text-white shadow-2xl shadow-emerald-600/30 ring-1 ring-white/20 scale-105'
+                            : 'bg-slate-500/5 border border-slate-500/10 opacity-60 hover:opacity-100 hover:bg-slate-500/10'
                             }`}
                     >
                         <Mail className="w-4 h-4" /> Direct Terminal
@@ -280,8 +448,8 @@ export default function CandidateEvaluation({ job, initialCandidates }: Candidat
 
                             <div className="flex items-center gap-4 sm:gap-8 flex-1 min-w-0">
                                 <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110 ${cand.status === 'completed' ? 'bg-blue-600/10 border border-blue-600/20' :
-                                        cand.status === 'error' ? 'bg-red-500/10 border border-red-500/20' :
-                                            'bg-slate-500/5'
+                                    cand.status === 'error' ? 'bg-red-500/10 border border-red-500/20' :
+                                        'bg-slate-500/5'
                                     }`}>
                                     {cand.status === 'completed' ? (
                                         <div className="text-blue-600 font-black text-xs sm:text-sm tracking-tighter">{(cand.compatibilityScore || 0)}%</div>
@@ -301,8 +469,8 @@ export default function CandidateEvaluation({ job, initialCandidates }: Candidat
                                     </h4>
                                     <div className="flex flex-wrap items-center gap-2 sm:gap-4">
                                         <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest ${cand.status === 'completed' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' :
-                                                cand.status === 'error' ? 'bg-red-500 text-white' :
-                                                    'bg-slate-500/20 text-slate-500'
+                                            cand.status === 'error' ? 'bg-red-500 text-white' :
+                                                'bg-slate-500/20 text-slate-500'
                                             }`}>
                                             <div className={`w-1 h-1 rounded-full ${cand.status === 'completed' ? 'bg-white animate-pulse' : 'bg-current opacity-40'}`}></div>
                                             {cand.status}
@@ -361,7 +529,25 @@ export default function CandidateEvaluation({ job, initialCandidates }: Candidat
                                 <div className="absolute top-0 right-0 p-8 opacity-5 hidden sm:block">
                                     <Brain className="w-32 h-32" />
                                 </div>
-                                <CandidateAnalysisDisplay candidate={cand as Candidate} />
+
+                                {/* Show Interview Status for candidates in interview stages */}
+                                {(cand.stage === 'AI_INTERVIEW' || cand.stage === 'MANUAL_INTERVIEW') && (
+                                    <div className="mb-8">
+                                        <CandidateInterviewStatus
+                                            candidate={cand as Candidate}
+                                            onMoveToManual={cand.stage === 'AI_INTERVIEW' ? handleMoveToManual : undefined}
+                                            isLoading={actionLoading === cand._id}
+                                        />
+                                    </div>
+                                )}
+
+                                <CandidateAnalysisDisplay
+                                    candidate={cand as Candidate}
+                                    onSelect={handleSelectCandidate}
+                                    onReject={handleRejectCandidate}
+                                    isLoading={actionLoading === cand._id}
+                                    showActions={cand.stage !== 'AI_INTERVIEW' && cand.stage !== 'MANUAL_INTERVIEW' && cand.stage !== 'SELECTED' && cand.stage !== 'REJECTED'}
+                                />
                             </div>
                         )}
                     </div>
@@ -378,6 +564,16 @@ export default function CandidateEvaluation({ job, initialCandidates }: Candidat
                     </div>
                 )}
             </div>
+
+            {/* Interview Invite Modal */}
+            <InterviewInviteModal
+                isOpen={showInviteModal}
+                onClose={() => { setShowInviteModal(false); setSelectedCandidateForInvite(null); }}
+                onSend={handleSendInvite}
+                candidate={selectedCandidateForInvite}
+                jobTitle={jobTitle}
+                isLoading={actionLoading !== null}
+            />
         </div>
     );
 }

@@ -14,6 +14,13 @@ router.use(authMiddleware);
 // Get assessment config for a job
 router.get('/config/:jobId', param('jobId').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+        // Verify job belongs to user's company
+        const job = await Job.findOne({ _id: req.params.jobId, company: req.user?.company });
+        if (!job) {
+            res.status(404).json({ error: 'Job not found' });
+            return;
+        }
+
         let config = await AssessmentConfig.findOne({ job: req.params.jobId });
 
         if (!config) {
@@ -46,6 +53,13 @@ router.put('/config/:jobId', [
         const errors = validationResult(req);
         if (!errors.isEmpty()) {
             res.status(400).json({ errors: errors.array() });
+            return;
+        }
+
+        // Verify job belongs to user's company
+        const job = await Job.findOne({ _id: req.params.jobId, company: req.user?.company });
+        if (!job) {
+            res.status(404).json({ error: 'Job not found' });
             return;
         }
 
@@ -82,7 +96,8 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
             return;
         }
 
-        const job = await Job.findById(candidate.job);
+        // Verify job belongs to user's company
+        const job = await Job.findOne({ _id: candidate.job, company: req.user?.company });
         if (!job) {
             res.status(404).json({ error: 'Job not found' });
             return;
@@ -99,6 +114,7 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
         const questionCount = config?.round1QuestionCount || 10;
         const jobTitle = job.title;
         const jobDesc = job.description || '';
+
 
         // Handle existing assessment (Retry logic)
         if (assessment) {

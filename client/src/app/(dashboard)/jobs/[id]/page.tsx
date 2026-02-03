@@ -212,50 +212,66 @@ export default function JobDetailPage() {
                 jobTitle={job.title}
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-                {/* Job Description */}
-                <div className="lg:col-span-2 card shadow-2xl overflow-hidden border-none p-0 bg-slate-500/[0.02] relative">
-                    <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-600/20"></div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                {/* Left Column: Job Description */}
+                <div className="space-y-6">
+                    <div className="card shadow-2xl overflow-hidden border-none p-0 bg-slate-500/[0.02] relative">
+                        <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-600/20"></div>
 
-                    {/* Cover Image */}
-                    {job.coverImage && (
-                        <div className="w-full h-48 relative overflow-hidden">
-                            <img
-                                src={job.coverImage}
-                                alt={job.title}
-                                className="w-full h-full object-cover"
-                                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
-                        </div>
-                    )}
-
-                    <div className="p-10">
-                        {/* Notification Email Badge */}
-                        {job.notificationEmail && (
-                            <div className="mb-6 flex items-center gap-2 text-[9px] font-black uppercase tracking-widest opacity-40">
-                                <Mail className="w-3 h-3" />
-                                Notifications: {job.notificationEmail}
+                        {/* Cover Image */}
+                        {job.coverImage && (
+                            <div className="w-full h-40 relative overflow-hidden">
+                                <img
+                                    src={job.coverImage}
+                                    alt={job.title}
+                                    className="w-full h-full object-cover"
+                                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
                             </div>
                         )}
 
-                        <h2 className="text-[10px] font-black uppercase mb-10 tracking-[0.3em] opacity-30 flex items-center gap-4">
-                            Operational Description
-                            <div className="h-px flex-1 bg-slate-500/5"></div>
-                        </h2>
-                        <div className="prose prose-blue max-w-none">
-                            <pre className="whitespace-pre-wrap text-base font-medium leading-relaxed font-sans italic opacity-80" style={{ color: 'var(--text)' }}>
-                                {job.description}
-                            </pre>
+                        <div className="p-8">
+                            {/* Notification Email Badge */}
+                            {job.notificationEmail && (
+                                <div className="mb-4 flex items-center gap-2 text-[9px] font-black uppercase tracking-widest opacity-40">
+                                    <Mail className="w-3 h-3" />
+                                    Notifications: {job.notificationEmail}
+                                </div>
+                            )}
+
+                            <h2 className="text-[10px] font-black uppercase mb-6 tracking-[0.3em] opacity-30 flex items-center gap-4">
+                                <div className="w-1 h-4 bg-blue-600 rounded-full"></div>
+                                Operational Description
+                                <div className="h-px flex-1 bg-slate-500/5"></div>
+                            </h2>
+                            <div className="prose prose-blue max-w-none">
+                                <pre className="whitespace-pre-wrap text-sm font-medium leading-relaxed font-sans italic opacity-80 max-h-[500px] overflow-y-auto" style={{ color: 'var(--text)' }}>
+                                    {job.description}
+                                </pre>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Candidate Evaluation Section */}
-                <div className="lg:col-span-1">
-                    <CandidateEvaluation job={job} initialCandidates={candidates} />
+                {/* Right Column: Candidate Evaluation */}
+                <div className="space-y-6">
+                    <div className="card shadow-2xl p-8 border-none bg-slate-500/[0.02]">
+                        <h2 className="text-lg font-black uppercase tracking-tight mb-8 flex items-center gap-3">
+                            <div className="w-1.5 h-6 bg-indigo-600 rounded-full"></div>
+                            Candidate Evaluation
+                        </h2>
+
+                        <CandidateEvaluation
+                            job={job}
+                            initialCandidates={candidates}
+                            jobDescription={job.description}
+                            jobTitle={job.title}
+                        />
+                    </div>
                 </div>
             </div>
+
         </div>
     );
 }

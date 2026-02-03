@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
     BrainCircuit,
     AlertTriangle,
     Share2,
+    CheckCircle,
+    XCircle,
+    Mail,
+    Loader2,
 } from 'lucide-react';
 import { Candidate } from '@/types';
 
@@ -35,15 +39,105 @@ const DimensionBar = ({ label, score, justification }: { label: string; score: n
 
 interface CandidateAnalysisDisplayProps {
     candidate: Candidate;
+    onSelect?: (candidate: Candidate) => void;
+    onReject?: (candidate: Candidate) => void;
+    showActions?: boolean;
+    isLoading?: boolean;
 }
 
-export default function CandidateAnalysisDisplay({ candidate }: CandidateAnalysisDisplayProps) {
+export default function CandidateAnalysisDisplay({
+    candidate,
+    onSelect,
+    onReject,
+    showActions = true,
+    isLoading = false
+}: CandidateAnalysisDisplayProps) {
+    const [showRejectConfirm, setShowRejectConfirm] = useState(false);
     const evalRes = (candidate as any).aiAnalysis || (candidate as any).result; // Handle both candidate types (server/local result)
 
     if (!evalRes) return <div className="text-center py-10 opacity-20">No analysis data available</div>;
 
+    const handleSelect = () => {
+        if (onSelect) {
+            onSelect(candidate);
+        }
+    };
+
+    const handleReject = () => {
+        if (onReject) {
+            onReject(candidate);
+            setShowRejectConfirm(false);
+        }
+    };
+
+    // Get overall score for display
+    const overallScore = evalRes.matchScore ||
+        (evalRes.dimensionScores ?
+            Math.round((evalRes.dimensionScores.technicalFit?.score +
+                evalRes.dimensionScores.experienceQuality?.score +
+                evalRes.dimensionScores.culturalFit?.score) / 3) : 0);
+
     return (
         <div className="space-y-12 animate-fadeIn">
+            {/* Action Buttons - Top */}
+            {showActions && (onSelect || onReject) && (
+                <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-500/5 border border-slate-500/10">
+                    <div className="flex items-center gap-4">
+                        <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black ${overallScore > 75 ? 'bg-green-600/20 text-green-500' :
+                                overallScore > 50 ? 'bg-yellow-600/20 text-yellow-500' :
+                                    'bg-red-600/20 text-red-500'
+                            }`}>
+                            {overallScore}%
+                        </div>
+                        <div>
+                            <p className="font-black text-lg">{candidate.name || 'Unknown Candidate'}</p>
+                            <p className="text-[10px] font-bold uppercase tracking-widest opacity-40">
+                                {evalRes.dimensionScores ? 'Full Analysis Complete' : 'Quick Analysis'}
+                            </p>
+                        </div>
+                    </div>
+
+                    {!showRejectConfirm ? (
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setShowRejectConfirm(true)}
+                                disabled={isLoading}
+                                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-red-600/10 text-red-600 border border-red-600/20 text-[10px] font-black uppercase tracking-widest hover:bg-red-600/20 transition-all disabled:opacity-50"
+                            >
+                                <XCircle className="w-4 h-4" />
+                                Reject
+                            </button>
+                            <button
+                                onClick={handleSelect}
+                                disabled={isLoading}
+                                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 text-[10px] font-black uppercase tracking-widest hover:scale-105 transition-all disabled:opacity-50"
+                            >
+                                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+                                Select & Invite
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="flex items-center gap-3">
+                            <span className="text-[10px] font-bold opacity-60">Confirm rejection?</span>
+                            <button
+                                onClick={() => setShowRejectConfirm(false)}
+                                className="px-4 py-2 rounded-lg border border-slate-500/20 text-[10px] font-black uppercase tracking-widest hover:bg-slate-500/10 transition-all"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleReject}
+                                disabled={isLoading}
+                                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-red-700 transition-all disabled:opacity-50"
+                            >
+                                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                                Yes, Reject
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
+
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 sm:gap-12">
                 {/* Metrics & Flags */}
                 <div className="lg:col-span-1 space-y-10">
@@ -98,12 +192,39 @@ export default function CandidateAnalysisDisplay({ candidate }: CandidateAnalysi
                                     <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-tight">{item.skill}</span>
                                     <span className={`text-[7px] sm:text-[8px] font-black px-1.5 py-0.5 rounded uppercase ${item.proficiency === 'Expert' ? 'bg-green-600/20 text-green-500' :
                                         item.proficiency === 'Proficient' ? 'bg-blue-600/20 text-blue-500' :
-                                            'bg-slate-600/20 text-slate-500'
+                                            item.proficiency === 'Familiar' ? 'bg-yellow-600/20 text-yellow-500' :
+                                                'bg-slate-600/20 text-slate-500'
                                         }`}>{item.proficiency}</span>
                                 </div>
                             ))}
                         </div>
                     </div>
+
+                    {/* Soft Skills */}
+                    {evalRes.structuredAnalysis?.softSkills?.length > 0 && (
+                        <div className="space-y-4">
+                            <h3 className="text-[9px] font-black uppercase tracking-widest opacity-30">SOFT SKILLS</h3>
+                            <div className="flex flex-wrap gap-2">
+                                {evalRes.structuredAnalysis.softSkills.map((skill: string, idx: number) => (
+                                    <span key={idx} className="px-3 py-1.5 bg-blue-600/10 text-blue-600 text-[10px] font-bold rounded-lg border border-blue-600/10">
+                                        {skill}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Achievements & Impact */}
+                    {evalRes.structuredAnalysis?.achievementsAndImpact && (
+                        <div className="p-5 sm:p-6 rounded-2xl bg-emerald-600/[0.03] border border-emerald-600/10">
+                            <h3 className="text-[9px] font-black uppercase tracking-widest mb-4 text-emerald-600 flex items-center gap-2">
+                                🏆 KEY ACHIEVEMENTS
+                            </h3>
+                            <p className="text-xs sm:text-sm font-bold opacity-70 leading-relaxed italic whitespace-pre-wrap">
+                                {evalRes.structuredAnalysis.achievementsAndImpact}
+                            </p>
+                        </div>
+                    )}
 
                     {/* STAR Analysis */}
                     <div className="p-5 sm:p-6 rounded-2xl bg-slate-500/[0.03] border border-slate-500/10">
@@ -133,7 +254,9 @@ export default function CandidateAnalysisDisplay({ candidate }: CandidateAnalysi
                         </div>
                     )}
                 </div>
+
             </div>
         </div>
     );
 }
+
