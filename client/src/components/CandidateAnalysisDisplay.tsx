@@ -83,15 +83,31 @@ export default function CandidateAnalysisDisplay({
             {showActions && (onSelect || onReject) && (
                 <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-500/5 border border-slate-500/10">
                     <div className="flex items-center gap-4">
-                        <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black ${overallScore > 75 ? 'bg-green-600/20 text-green-500' :
-                                overallScore > 50 ? 'bg-yellow-600/20 text-yellow-500' :
-                                    'bg-red-600/20 text-red-500'
+                        <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black relative overflow-hidden ${overallScore >= 75 ? 'bg-green-600/20 text-green-500 ring-2 ring-green-500/30' :
+                                overallScore >= 50 ? 'bg-yellow-600/20 text-yellow-500' :
+                                    overallScore >= 40 ? 'bg-orange-600/20 text-orange-500' :
+                                        'bg-red-600/20 text-red-500'
                             }`}>
-                            {overallScore}%
+                            {overallScore >= 75 && (
+                                <div className="absolute inset-0 bg-gradient-to-br from-green-500/10 to-transparent animate-pulse"></div>
+                            )}
+                            <span className="relative z-10">{overallScore}%</span>
                         </div>
-                        <div>
-                            <p className="font-black text-lg">{candidate.name || 'Unknown Candidate'}</p>
-                            <p className="text-[10px] font-bold uppercase tracking-widest opacity-40">
+                        <div className="flex-1">
+                            <div className="flex items-center gap-3">
+                                <p className="font-black text-lg">{candidate.name || 'Unknown Candidate'}</p>
+                                {overallScore >= 75 && (
+                                    <span className="px-2 py-1 bg-green-600 text-white text-[8px] font-black uppercase tracking-widest rounded">
+                                        ✓ SELECT
+                                    </span>
+                                )}
+                                {overallScore < 40 && (
+                                    <span className="px-2 py-1 bg-red-600 text-white text-[8px] font-black uppercase tracking-widest rounded">
+                                        ✗ REJECT
+                                    </span>
+                                )}
+                            </div>
+                            <p className="text-[10px] font-bold uppercase tracking-widest opacity-40 mt-1">
                                 {evalRes.dimensionScores ? 'Full Analysis Complete' : 'Quick Analysis'}
                             </p>
                         </div>

@@ -361,15 +361,34 @@ router.put(
                 return;
             }
 
-            // Verify job belongs to company
-            const job = await Job.findOne({ _id: candidate.job, company: req.user?.company });
-            if (!job) {
+            // Verify job belongs to company (if job exists)
+            if (candidate.job) {
+                const job = await Job.findOne({ _id: candidate.job, company: req.user?.company });
+                if (!job) {
+                    res.status(403).json({ error: 'Access denied to this candidate' });
+                    return;
+                }
+            } else if (candidate.company?.toString() !== req.user?.company?.toString()) {
+                // For candidates created via direct analysis (no job yet), check company ownership
                 res.status(403).json({ error: 'Access denied to this candidate' });
                 return;
             }
 
+            const oldStage = candidate.stage;
             candidate.stage = req.body.stage;
             await candidate.save();
+
+            // Log activity
+            if (oldStage !== req.body.stage) {
+                await logActivity(
+                    req.user!._id,
+                    req.user!.company,
+                    'UPDATE_CANDIDATE_STAGE',
+                    'Candidate',
+                    candidate._id.toString(),
+                    `Moved candidate ${candidate.name} from ${oldStage} to ${req.body.stage}`
+                );
+            }
 
             res.json({ candidate, message: `Stage updated to ${req.body.stage}` });
         } catch (error) {
