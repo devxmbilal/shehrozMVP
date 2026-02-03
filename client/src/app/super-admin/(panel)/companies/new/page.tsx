@@ -37,6 +37,11 @@ export default function NewCompanyPage() {
             const data = await res.json();
 
             if (!res.ok) {
+                // Handle validation errors array
+                if (data.errors && Array.isArray(data.errors)) {
+                    const errorMsgs = data.errors.map((e: any) => e.msg || e.message).join(', ');
+                    throw new Error(errorMsgs);
+                }
                 throw new Error(data.error || 'Failed to create company');
             }
 
