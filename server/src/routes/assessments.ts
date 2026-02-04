@@ -1,9 +1,10 @@
 import { Router, Response } from 'express';
 import { body, validationResult, param } from 'express-validator';
-import { Assessment, AssessmentConfig, Candidate, Job } from '../models';
+import { Assessment, AssessmentConfig, Candidate, Job, Company } from '../models';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 import { generateMCQs, calculateScore } from '../services/ai/mcqGenerator';
 import { logActivity } from '../utils/logger';
+import { sendAssessmentInvitation, generateAssessmentToken } from '../services/emailService';
 
 const router = Router();
 
@@ -111,7 +112,7 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
 
         // Get config
         const config = await AssessmentConfig.findOne({ job: candidate.job });
-        const questionCount = config?.round1QuestionCount || 10;
+        const questionCount = config?.round1QuestionCount || 20;
         const jobTitle = job.title;
         const jobDesc = job.description || '';
 
@@ -160,11 +161,17 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
             questionCount
         );
 
+        // Generate unique token for public access (3 days validity)
+        const assessmentToken = generateAssessmentToken();
+        const tokenExpiresAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000); // 3 days
+
         // Create assessment
         assessment = new Assessment({
             candidate: candidate._id,
             job: candidate.job,
             company: req.user!.company,
+            assessmentToken,
+            tokenExpiresAt,
             round1: {
                 questions: round1Questions,
                 answers: {},
@@ -172,11 +179,10 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
                 totalQuestions: round1Questions.length,
                 percentage: 0,
                 passed: false,
-                attempts: 1, // First attempt
-                startedAt: new Date(),
-                expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 Minutes
+                attempts: 0, // Will become 1 when candidate starts
+                expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 Minutes test duration
             },
-            status: 'ROUND1_IN_PROGRESS',
+            status: 'PENDING', // Changed to PENDING until candidate starts
         });
 
         await assessment.save();
@@ -185,18 +191,49 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
         candidate.stage = 'AI_INTERVIEW';
         await candidate.save();
 
+        // Get company name for email
+        const company = await Company.findById(req.user!.company);
+        const companyName = company?.name || 'Company';
+
+        // Generate assessment link
+        const baseUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+        const assessmentLink = `${baseUrl}/test/${assessmentToken}`;
+
+        // Send invitation email
+        const emailSent = await sendAssessmentInvitation({
+            candidateName: candidate.name,
+            candidateEmail: candidate.email,
+            jobTitle: job.title,
+            companyName: companyName,
+            assessmentLink: assessmentLink,
+            expiresIn: '3 days',
+            questionCount: round1Questions.length,
+            timeLimit: '15 minutes',
+        });
+
+        // Update invitation status
+        if (emailSent) {
+            assessment.invitationSent = true;
+            assessment.invitationSentAt = new Date();
+            await assessment.save();
+        }
+
         await logActivity(
             req.user!._id,
             req.user!.company,
             'START_ASSESSMENT',
             'Candidate',
             (candidate._id as any).toString(),
-            `Started assessment for ${candidate.name}`
+            `Started assessment for ${candidate.name}${emailSent ? ' (invitation sent)' : ''}`
         );
 
         res.status(201).json({
             assessment,
-            message: 'Assessment started with Round 1 questions'
+            assessmentLink,
+            emailSent,
+            message: emailSent
+                ? 'Assessment created and invitation sent to candidate!'
+                : 'Assessment created. Please configure SMTP to send email invitations.'
         });
     } catch (error) {
         console.error('Start assessment error:', error);

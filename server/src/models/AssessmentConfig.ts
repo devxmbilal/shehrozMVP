@@ -36,7 +36,7 @@ const assessmentConfigSchema = new Schema<IAssessmentConfig>(
         },
         round1QuestionCount: {
             type: Number,
-            default: 10,
+            default: 20,
             min: 5,
             max: 50,
         },
