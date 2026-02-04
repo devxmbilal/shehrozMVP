@@ -1,8 +1,53 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Mail, Send, Loader2, Bot, User, Calendar } from 'lucide-react';
+import { X, Mail, Send, Loader2, Bot, User, Calendar, FileText } from 'lucide-react';
 import { Candidate } from '@/types';
+
+// Email Templates
+const emailTemplates = {
+    formal: {
+        id: 'formal',
+        name: 'Formal',
+        subject: (jobTitle: string) => `Interview Invitation - ${jobTitle}`,
+        greeting: (name: string) => `Dear ${name},`,
+        body: (type: 'AI' | 'MANUAL', jobTitle: string, date?: string) => {
+            if (type === 'AI') {
+                return `We are pleased to invite you for an AI-powered assessment for the ${jobTitle} position at our organization. You will receive a personalized link to complete the automated interview at your convenience. The assessment includes technical questions and a brief video introduction.`;
+            }
+            return `We are pleased to invite you for a formal interview for the ${jobTitle} position at our organization.${date ? ` The interview is scheduled for ${new Date(date).toLocaleString()}.` : ' Our HR team will reach out to confirm a convenient time.'}`;
+        },
+        closing: 'We look forward to speaking with you.\n\nBest regards,\nThe HR Team'
+    },
+    friendly: {
+        id: 'friendly',
+        name: 'Friendly',
+        subject: (jobTitle: string) => `We'd love to chat about ${jobTitle}! 🎉`,
+        greeting: (name: string) => `Hi ${name}! 👋`,
+        body: (type: 'AI' | 'MANUAL', jobTitle: string, date?: string) => {
+            if (type === 'AI') {
+                return `Great news! We loved your application and would like to learn more about you through our quick AI-powered chat. It's super easy - just answer a few questions and record a short intro video whenever works for you.`;
+            }
+            return `We really enjoyed reviewing your profile and would love to have a chat about the ${jobTitle} role!${date ? ` How does ${new Date(date).toLocaleString()} sound?` : " Let's find a time that works for both of us!"}`;
+        },
+        closing: 'Can\'t wait to connect!\n\nCheers,\nThe Team'
+    },
+    urgent: {
+        id: 'urgent',
+        name: 'Urgent',
+        subject: (jobTitle: string) => `⚡ Urgent: Interview Opportunity for ${jobTitle}`,
+        greeting: (name: string) => `Hello ${name},`,
+        body: (type: 'AI' | 'MANUAL', jobTitle: string, date?: string) => {
+            if (type === 'AI') {
+                return `We are fast-tracking candidates for the ${jobTitle} position and your profile stands out. Please complete our AI assessment within the next 48 hours to be considered for immediate placement.`;
+            }
+            return `We have an urgent requirement for the ${jobTitle} position and believe you could be an excellent fit. We would like to schedule an interview at your earliest convenience.${date ? ` Preferably on ${new Date(date).toLocaleString()}.` : ''}`;
+        },
+        closing: 'Please respond as soon as possible.\n\nUrgent Regards,\nRecruitment Team'
+    }
+};
+
+type EmailTemplateId = 'formal' | 'friendly' | 'urgent';
 
 interface InterviewInviteModalProps {
     isOpen: boolean;
@@ -32,6 +77,7 @@ export default function InterviewInviteModal({
     const [email, setEmail] = useState('');
     const [interviewType, setInterviewType] = useState<'AI' | 'MANUAL'>('AI');
     const [scheduledDate, setScheduledDate] = useState('');
+    const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplateId>('formal');
 
     // Initialize email when modal opens
     useEffect(() => {
@@ -51,6 +97,8 @@ export default function InterviewInviteModal({
             onSend(candidate._id, email, interviewType);
         }
     };
+
+    const currentTemplate = emailTemplates[selectedTemplate];
 
     if (!isOpen || !candidate) return null;
 
@@ -91,8 +139,8 @@ export default function InterviewInviteModal({
                         <button
                             onClick={() => setInterviewType('AI')}
                             className={`p-4 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 ${interviewType === 'AI'
-                                    ? 'border-blue-600 bg-blue-600/10'
-                                    : 'border-slate-500/20 hover:border-slate-500/40'
+                                ? 'border-blue-600 bg-blue-600/10'
+                                : 'border-slate-500/20 hover:border-slate-500/40'
                                 }`}
                         >
                             <Bot className={`w-8 h-8 ${interviewType === 'AI' ? 'text-blue-600' : 'opacity-40'}`} />
@@ -102,8 +150,8 @@ export default function InterviewInviteModal({
                         <button
                             onClick={() => setInterviewType('MANUAL')}
                             className={`p-4 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 ${interviewType === 'MANUAL'
-                                    ? 'border-emerald-600 bg-emerald-600/10'
-                                    : 'border-slate-500/20 hover:border-slate-500/40'
+                                ? 'border-emerald-600 bg-emerald-600/10'
+                                : 'border-slate-500/20 hover:border-slate-500/40'
                                 }`}
                         >
                             <User className={`w-8 h-8 ${interviewType === 'MANUAL' ? 'text-emerald-600' : 'opacity-40'}`} />
@@ -153,22 +201,49 @@ export default function InterviewInviteModal({
                     </div>
                 )}
 
+                {/* Email Template Selection */}
+                <div className="mb-6">
+                    <label className="text-[10px] font-black uppercase tracking-widest opacity-40 mb-3 block">
+                        Email Template
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                        {(['formal', 'friendly', 'urgent'] as EmailTemplateId[]).map((templateId) => {
+                            const template = emailTemplates[templateId];
+                            return (
+                                <button
+                                    key={templateId}
+                                    onClick={() => setSelectedTemplate(templateId)}
+                                    className={`p-3 rounded-xl border-2 transition-all flex flex-col items-center gap-1 ${selectedTemplate === templateId
+                                            ? templateId === 'formal' ? 'border-blue-600 bg-blue-600/10'
+                                                : templateId === 'friendly' ? 'border-purple-600 bg-purple-600/10'
+                                                    : 'border-orange-600 bg-orange-600/10'
+                                            : 'border-slate-500/20 hover:border-slate-500/40'
+                                        }`}
+                                >
+                                    <FileText className={`w-5 h-5 ${selectedTemplate === templateId
+                                            ? templateId === 'formal' ? 'text-blue-600'
+                                                : templateId === 'friendly' ? 'text-purple-600'
+                                                    : 'text-orange-600'
+                                            : 'opacity-40'
+                                        }`} />
+                                    <span className="text-[9px] font-black uppercase tracking-widest">{template.name}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
                 {/* Email Preview */}
-                <div className="mb-8 p-4 rounded-2xl bg-slate-500/5 border border-slate-500/10">
+                <div className="mb-8 p-4 rounded-2xl bg-slate-500/5 border border-slate-500/10 max-h-48 overflow-y-auto">
                     <div className="text-[9px] font-black uppercase tracking-widest opacity-30 mb-3">Email Preview</div>
                     <div className="space-y-2 text-sm font-medium opacity-70">
                         <p><span className="font-black opacity-50">To:</span> {email || 'candidate@email.com'}</p>
-                        <p><span className="font-black opacity-50">Subject:</span> Interview Invitation - {jobTitle}</p>
-                        <p className="pt-2 border-t border-slate-500/10 italic text-[12px] leading-relaxed">
-                            Dear {candidateName},<br /><br />
-                            We are pleased to invite you for {interviewType === 'AI' ? 'an AI-powered assessment' : 'an interview'} for the {jobTitle} position.
-                            {interviewType === 'AI'
-                                ? ' You will receive a link to complete the automated interview at your convenience.'
-                                : scheduledDate
-                                    ? ` We would like to schedule this for ${new Date(scheduledDate).toLocaleString()}.`
-                                    : ' Our team will reach out to schedule a convenient time.'
-                            }
-                        </p>
+                        <p><span className="font-black opacity-50">Subject:</span> {currentTemplate.subject(jobTitle)}</p>
+                        <div className="pt-2 border-t border-slate-500/10 text-[12px] leading-relaxed whitespace-pre-line">
+                            <p className="font-semibold">{currentTemplate.greeting(candidateName)}</p>
+                            <p className="mt-2">{currentTemplate.body(interviewType, jobTitle, scheduledDate)}</p>
+                            <p className="mt-3 opacity-60">{currentTemplate.closing}</p>
+                        </div>
                     </div>
                 </div>
 
@@ -184,8 +259,8 @@ export default function InterviewInviteModal({
                         onClick={handleSend}
                         disabled={!isValidEmail || isLoading}
                         className={`flex-1 py-4 rounded-2xl text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all disabled:opacity-50 ${interviewType === 'AI'
-                                ? 'bg-blue-600 shadow-lg shadow-blue-600/30 hover:scale-105'
-                                : 'bg-emerald-600 shadow-lg shadow-emerald-600/30 hover:scale-105'
+                            ? 'bg-blue-600 shadow-lg shadow-blue-600/30 hover:scale-105'
+                            : 'bg-emerald-600 shadow-lg shadow-emerald-600/30 hover:scale-105'
                             }`}
                     >
                         {isLoading ? (
