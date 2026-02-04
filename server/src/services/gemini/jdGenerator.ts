@@ -89,31 +89,57 @@ function buildPrompt(input: JDInput): string {
     1. **PLAIN TEXT ONLY:** Do NOT use Markdown syntax for the main body. No '**' for bold, no '##' for headers.
     2. **NO ASTERISKS OR DASHES:** Use the bullet character '•' for all lists.
     3. **PROFESSIONAL LAYOUT:** Use UPPERCASE HEADERS for sections followed by a colon. Use clear vertical spacing.
+    4. **COMPLETE DOCUMENT:** Include ALL sections specified below.
 
     **Context:**
     ${contextData}
 
-    **REQUIRED OUTPUT TEMPLATE:**
+    **REQUIRED OUTPUT TEMPLATE (Follow EXACTLY):**
 
     Job Title:        ${input.role}
     Job Location:     ${input.location || 'TBD'}
     Function:         ${input.industry}
     Employment Type:  ${input.employmentType || 'Permanent'}
-    Line Manager:     [Insert appropriate manager title]
-    Position ID:      [Generate ID, e.g. ${input.role.substring(0, 3).toUpperCase()}-001]
+    Line Manager:     [Insert appropriate manager title based on role seniority]
+    Job Grade:        [Generate appropriate grade, e.g. Grade 5-9]
+    Position ID:      ${input.role.substring(0, 3).toUpperCase()}-001
 
     POSITION SUMMARY:
-    • [Describing the strategic purpose of the role]
+    • [4 comprehensive bullet points describing the strategic purpose of the role, leadership scope, organizational impact, and collaboration expectations]
 
     PRIMARY DUTIES AND RESPONSIBILITIES:
-    • [8-10 comprehensive bullet points]
+    • [10 detailed bullet points covering core responsibilities, strategic planning, stakeholder management, operational oversight, reporting, compliance, and process improvement]
+
+    SECONDARY DUTIES AND RESPONSIBILITIES:
+    • [3-4 bullet points for supporting tasks, committee participation, and cross-functional support]
+
+    DIRECT REPORTS:
+    • [List 3-5 positions that report directly to this role based on seniority level]
+
+    ROLE RELATIONSHIPS:
+    • Internal: [List key internal stakeholders like Board, Directors, Teams, Departments]
+    • External: [List key external stakeholders like Clients, Vendors, Partners, Consultants]
+
+    KEY PERFORMANCE INDICATORS:
+    • KPI 1: [Specific measurable target with percentage or number]
+    • KPI 2: [Specific measurable target with percentage or number]
+    • KPI 3: [Specific measurable target with percentage or number]
+    • KPI 4: [Specific measurable target with percentage or number]
+    • KPI 5: [Specific measurable target with percentage or number]
 
     KNOWLEDGE AND EXPERIENCE:
-    • Education: [Required degrees]
-    • Experience: [Required years]
+    • Education: [Required degrees, certifications, and qualifications]
+    • Experience: [Minimum years of experience and specific domain expertise required]
 
     BEHAVIORAL SKILLS:
-    • [Brief descriptions]
+    • [Skill Name]: [Description of how this skill applies to the role]
+    • [Skill Name]: [Description of how this skill applies to the role]
+    • [Skill Name]: [Description of how this skill applies to the role]
+
+    COMPETENCIES:
+    • [Competency Name]: [Description of required competency level and application]
+    • [Competency Name]: [Description of required competency level and application]
+    • [Competency Name]: [Description of required competency level and application]
 
     At the end, provide a JSON block with parsed requirements in this format:
     \`\`\`json
@@ -212,7 +238,22 @@ export async function generateJobDescription(input: JDInput): Promise<GeneratedJ
     const prompt = buildPrompt(input);
     let lastError: Error | null = null;
 
-    // Try Replicate (Llama) FIRST if token is available
+    // Try LongCat FIRST if API key is available
+    if (process.env.LONGCAT_API_KEY) {
+        try {
+            console.log('🐱 Trying LongCat-Flash-Chat for JD generation...');
+            const { generateWithLongCat } = await import('../ai/longcatService');
+            const response = await generateWithLongCat(prompt, 4000);
+            console.log('✅ Successfully generated JD using LongCat');
+            return parseResponse(response);
+        } catch (error: any) {
+            console.warn('⚠️ LongCat failed:', error.message);
+            lastError = error;
+            // Fall through to other providers
+        }
+    }
+
+    // Try Replicate (Llama) as second option
     if (process.env.REPLICATE_API_TOKEN) {
         try {
             console.log('🦙 Trying Replicate (Llama 3) for JD generation...');
@@ -283,7 +324,22 @@ export async function structureJD(jdText: string): Promise<{
         }
     `;
 
-    // Try Replicate first
+    // Try LongCat first
+    if (process.env.LONGCAT_API_KEY) {
+        try {
+            console.log('🐱 Structuring JD with LongCat...');
+            const { generateWithLongCat } = await import('../ai/longcatService');
+            const response = await generateWithLongCat(prompt, 2000);
+            const jsonMatch = response.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+                return JSON.parse(jsonMatch[0]);
+            }
+        } catch (error: any) {
+            console.warn('⚠️ LongCat structureJD failed:', error.message);
+        }
+    }
+
+    // Try Replicate as second option
     if (process.env.REPLICATE_API_TOKEN) {
         try {
             console.log('🦙 Structuring JD with Llama...');

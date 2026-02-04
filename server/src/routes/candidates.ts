@@ -90,6 +90,41 @@ router.get('/:id', param('id').isMongoId(), async (req: AuthRequest, res: Respon
     }
 });
 
+// Delete candidate
+router.delete('/:id', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id);
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        // Verify job belongs to company
+        const job = await Job.findOne({ _id: candidate.job, company: req.user?.company });
+        if (!job) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        await Candidate.findByIdAndDelete(req.params.id);
+
+        // Log activity
+        await logActivity(
+            req.user!._id,
+            req.user!.company,
+            'DELETE_CANDIDATE',
+            'Candidate',
+            req.params.id,
+            `Deleted candidate: ${candidate.name}`
+        );
+
+        res.json({ message: 'Candidate deleted successfully' });
+    } catch (error) {
+        console.error('Delete candidate error:', error);
+        res.status(500).json({ error: 'Failed to delete candidate' });
+    }
+});
+
 // Upload CV and create candidate
 router.post(
     '/upload',
