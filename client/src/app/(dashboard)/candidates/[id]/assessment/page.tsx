@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { assessmentApi, candidatesApi } from '@/lib/api';
 import {
     ClipboardCheck, Clock, CheckCircle, XCircle,
-    AlertCircle, Trophy, ArrowLeft, User, FileText
+    AlertCircle, ArrowLeft, User, FileText
 } from 'lucide-react';
 
 interface MCQ {
@@ -74,19 +74,6 @@ export default function AssessmentResultsPage() {
         }
     };
 
-    const startRound2ForCandidate = async () => {
-        if (!assessment) return;
-        try {
-            setLoading(true);
-            await assessmentApi.startRound2(assessment._id);
-            await fetchAssessment();
-        } catch (error) {
-            console.error('Failed to start Round 2:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[60vh]">
@@ -147,8 +134,8 @@ export default function AssessmentResultsPage() {
                                 <div
                                     key={index}
                                     className={`p-6 rounded-xl border-2 ${isCorrect
-                                            ? 'border-green-500/20 bg-green-500/5'
-                                            : 'border-red-500/20 bg-red-500/5'
+                                        ? 'border-green-500/20 bg-green-500/5'
+                                        : 'border-red-500/20 bg-red-500/5'
                                         }`}
                                 >
                                     <div className="flex items-start gap-4 mb-4">
@@ -175,17 +162,17 @@ export default function AssessmentResultsPage() {
                                                 <div
                                                     key={optIdx}
                                                     className={`p-3 rounded-lg border-2 flex items-center gap-2 ${isCorrectAnswer
-                                                            ? 'border-green-500 bg-green-500/10'
-                                                            : isUserAnswer
-                                                                ? 'border-red-500 bg-red-500/10'
-                                                                : 'border-slate-500/10'
+                                                        ? 'border-green-500 bg-green-500/10'
+                                                        : isUserAnswer
+                                                            ? 'border-red-500 bg-red-500/10'
+                                                            : 'border-slate-500/10'
                                                         }`}
                                                 >
                                                     <span className={`w-6 h-6 rounded flex items-center justify-center text-xs font-black ${isCorrectAnswer
-                                                            ? 'bg-green-600 text-white'
-                                                            : isUserAnswer
-                                                                ? 'bg-red-600 text-white'
-                                                                : 'bg-slate-500/10'
+                                                        ? 'bg-green-600 text-white'
+                                                        : isUserAnswer
+                                                            ? 'bg-red-600 text-white'
+                                                            : 'bg-slate-500/10'
                                                         }`}>
                                                         {String.fromCharCode(65 + optIdx)}
                                                     </span>
@@ -238,10 +225,10 @@ export default function AssessmentResultsPage() {
                     </div>
                     <div className="text-right">
                         <span className={`px-4 py-2 rounded-xl text-xs font-black uppercase ${assessment.status.includes('COMPLETE') || assessment.status === 'COMPLETED'
-                                ? 'bg-green-600/10 text-green-600'
-                                : assessment.status.includes('FAILED') || assessment.status === 'REJECTED'
-                                    ? 'bg-red-600/10 text-red-600'
-                                    : 'bg-blue-600/10 text-blue-600'
+                            ? 'bg-green-600/10 text-green-600'
+                            : assessment.status.includes('FAILED') || assessment.status === 'REJECTED'
+                                ? 'bg-red-600/10 text-red-600'
+                                : 'bg-blue-600/10 text-blue-600'
                             }`}>
                             {assessment.status.replace(/_/g, ' ')}
                         </span>
@@ -250,12 +237,12 @@ export default function AssessmentResultsPage() {
 
                 {/* Round Status Cards */}
                 <div className="space-y-4">
-                    {/* Round 1 */}
+                    {/* AI Assessment - Single Round */}
                     <div className={`p-6 rounded-xl border-2 ${assessment.round1.passed || assessment.overrideRound1
-                            ? 'border-green-500/30 bg-green-500/5'
-                            : assessment.round1.completedAt
-                                ? 'border-red-500/30 bg-red-500/5'
-                                : 'border-yellow-500/30 bg-yellow-500/5'
+                        ? 'border-green-500/30 bg-green-500/5'
+                        : assessment.round1.completedAt
+                            ? 'border-red-500/30 bg-red-500/5'
+                            : 'border-yellow-500/30 bg-yellow-500/5'
                         }`}>
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-4">
@@ -267,9 +254,9 @@ export default function AssessmentResultsPage() {
                                     <Clock className="w-8 h-8 text-yellow-500" />
                                 )}
                                 <div>
-                                    <h3 className="font-black text-lg">Round 1 - Easy MCQs</h3>
+                                    <h3 className="font-black text-lg">AI Assessment</h3>
                                     <p className="text-sm opacity-40">
-                                        {assessment.round1.totalQuestions || 10} questions • Pass: {config.round1PassPercentage}%
+                                        {assessment.round1.totalQuestions || 20} questions • Pass: {config.round1PassPercentage}%
                                     </p>
                                     {assessment.round1.attempts && (
                                         <span className="text-[10px] bg-slate-500/10 px-2 py-0.5 rounded font-black uppercase opacity-60">
@@ -307,118 +294,6 @@ export default function AssessmentResultsPage() {
                                     </>
                                 ) : (
                                     <span className="text-sm font-bold text-yellow-600">Waiting for candidate...</span>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Round 2 */}
-                    <div className={`p-6 rounded-xl border-2 ${assessment.round2?.passed || assessment.overrideRound2
-                            ? 'border-green-500/30 bg-green-500/5'
-                            : assessment.round2?.completedAt
-                                ? 'border-red-500/30 bg-red-500/5'
-                                : (assessment.round1.passed || assessment.overrideRound1)
-                                    ? 'border-indigo-500/30 bg-indigo-500/5'
-                                    : 'border-slate-500/20 bg-slate-500/5 opacity-50'
-                        }`}>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                                {assessment.round2?.passed || assessment.overrideRound2 ? (
-                                    <CheckCircle className="w-8 h-8 text-green-500" />
-                                ) : assessment.round2?.completedAt ? (
-                                    <XCircle className="w-8 h-8 text-red-500" />
-                                ) : (
-                                    <Clock className="w-8 h-8 text-indigo-500" />
-                                )}
-                                <div>
-                                    <h3 className="font-black text-lg">Round 2 - Hard MCQs</h3>
-                                    <p className="text-sm opacity-40">
-                                        {assessment.round2?.totalQuestions || 10} questions • Pass: {config.round2PassPercentage}%
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="text-right flex items-center gap-4">
-                                {assessment.round2?.completedAt ? (
-                                    <>
-                                        <div>
-                                            <p className={`text-2xl font-black ${assessment.round2.passed || assessment.overrideRound2 ? 'text-green-600' : 'text-red-600'}`}>
-                                                {assessment.round2.percentage}%
-                                            </p>
-                                            {assessment.overrideRound2 && (
-                                                <span className="text-[9px] bg-yellow-500/20 text-yellow-600 px-2 py-0.5 rounded font-black">OVERRIDE</span>
-                                            )}
-                                        </div>
-                                        <button
-                                            onClick={() => setViewRound(2)}
-                                            className="btn btn-secondary text-xs py-2 px-4"
-                                        >
-                                            <FileText className="w-4 h-4 mr-2" />
-                                            View Q&A
-                                        </button>
-                                        {!assessment.round2.passed && !assessment.overrideRound2 && (
-                                            <button
-                                                onClick={() => handleOverride('round2')}
-                                                className="btn btn-primary text-xs py-2 px-4 bg-yellow-600"
-                                            >
-                                                Override
-                                            </button>
-                                        )}
-                                    </>
-                                ) : (assessment.round1.passed || assessment.overrideRound1) ? (
-                                    assessment.round2?.questions?.length ? (
-                                        <span className="text-sm font-bold text-indigo-600">Waiting for candidate...</span>
-                                    ) : (
-                                        <button
-                                            onClick={startRound2ForCandidate}
-                                            className="btn btn-primary bg-indigo-600 text-xs py-2 px-4"
-                                        >
-                                            Unlock Round 2
-                                        </button>
-                                    )
-                                ) : (
-                                    <span className="text-sm opacity-40">Locked</span>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Round 3 */}
-                    <div className={`p-6 rounded-xl border-2 ${assessment.round3?.passed
-                            ? 'border-green-500/30 bg-green-500/5'
-                            : assessment.round3?.completedAt
-                                ? 'border-red-500/30 bg-red-500/5'
-                                : (assessment.round2?.passed || assessment.overrideRound2)
-                                    ? 'border-purple-500/30 bg-purple-500/5'
-                                    : 'border-slate-500/20 bg-slate-500/5 opacity-50'
-                        }`}>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                                {assessment.round3?.passed ? (
-                                    <Trophy className="w-8 h-8 text-green-500" />
-                                ) : (
-                                    <Clock className="w-8 h-8 text-purple-500" />
-                                )}
-                                <div>
-                                    <h3 className="font-black text-lg">Round 3 - Physical Interview</h3>
-                                    <p className="text-sm opacity-40">Conducted by HR • In-person/Video Call</p>
-                                </div>
-                            </div>
-                            <div className="text-right">
-                                {assessment.round3?.scheduledAt && !assessment.round3?.completedAt && (
-                                    <div>
-                                        <p className="text-sm font-bold text-purple-600">Scheduled</p>
-                                        <p className="text-xs opacity-40">
-                                            {new Date(assessment.round3.scheduledAt).toLocaleDateString()}
-                                        </p>
-                                    </div>
-                                )}
-                                {assessment.round3?.completedAt && (
-                                    <p className={`text-lg font-black ${assessment.round3.passed ? 'text-green-600' : 'text-red-600'}`}>
-                                        {assessment.round3.passed ? 'PASSED' : 'FAILED'}
-                                    </p>
-                                )}
-                                {!(assessment.round2?.passed || assessment.overrideRound2) && (
-                                    <span className="text-sm opacity-40">Locked</span>
                                 )}
                             </div>
                         </div>

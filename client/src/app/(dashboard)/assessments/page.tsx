@@ -44,8 +44,8 @@ export default function AssessmentsPage() {
     const [config, setConfig] = useState({
         round1PassPercentage: 60,
         round2PassPercentage: 70,
-        round1QuestionCount: 10,
-        round2QuestionCount: 10,
+        round1QuestionCount: 20,
+        round2QuestionCount: 20,
     });
 
     useEffect(() => {
@@ -132,9 +132,9 @@ export default function AssessmentsPage() {
             <div className="flex flex-col sm:flex-row items-center justify-between gap-6 mb-8">
                 <div>
                     <h1 className="text-4xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>
-                        Assessments
+                        AI Assessment
                     </h1>
-                    <p className="opacity-60 mt-1 font-medium italic">3-Round AI Assessment System</p>
+                    <p className="opacity-60 mt-1 font-medium italic">AI-Powered Candidate Assessment System</p>
                 </div>
             </div>
 

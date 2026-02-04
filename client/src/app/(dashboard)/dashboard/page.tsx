@@ -39,7 +39,7 @@ export default function DashboardPage() {
 
     const statCards = [
         {
-            title: 'Active Jobs',
+            title: 'Active JDs',
             value: stats?.jobs.active || 0,
             total: stats?.jobs.total || 0,
             icon: Briefcase,
@@ -52,13 +52,13 @@ export default function DashboardPage() {
             color: 'green',
         },
         {
-            title: 'Screening',
+            title: 'In Pipeline',
             value: stats?.candidates.byStage?.SCREENING || 0,
             icon: Search,
             color: 'yellow',
         },
         {
-            title: 'Interviews',
+            title: 'Manual Interviews',
             value: stats?.interviews.scheduled || 0,
             completed: stats?.interviews.completed || 0,
             icon: MessageSquare,
@@ -69,7 +69,7 @@ export default function DashboardPage() {
     const pipelineStages = [
         { name: 'Sourcing', key: 'SOURCING', color: 'bg-slate-500' },
         { name: 'Screening', key: 'SCREENING', color: 'bg-blue-500' },
-        { name: 'AI Interview', key: 'AI_INTERVIEW', color: 'bg-purple-500' },
+        { name: 'AI Assessment', key: 'AI_INTERVIEW', color: 'bg-purple-500' },
         { name: 'Manual Interview', key: 'MANUAL_INTERVIEW', color: 'bg-yellow-500' },
         { name: 'Selected', key: 'SELECTED', color: 'bg-green-500' },
     ];
