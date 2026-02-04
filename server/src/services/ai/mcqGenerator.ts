@@ -41,7 +41,42 @@ async function getAIConfig() {
 // Sleep function for retry delay
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-// Generate MCQs - Try Replicate first, then Gemini, then fallback
+// Helper to parse and validate MCQ JSON responses
+function parseAndValidateMCQs(response: string, difficulty: 'easy' | 'hard', count: number): IMCQ[] {
+    try {
+        // Clean up response
+        let jsonStr = response.trim();
+        
+        // Remove markdown code blocks if present
+        if (jsonStr.startsWith('```json')) {
+            jsonStr = jsonStr.replace(/```json\n?/, '').replace(/```$/, '');
+        } else if (jsonStr.startsWith('```')) {
+            jsonStr = jsonStr.replace(/```\n?/, '').replace(/```$/, '');
+        }
+        
+        // Extract JSON array if there's other text
+        const jsonMatch = jsonStr.match(/\[[\s\S]*\]/);
+        if (jsonMatch) {
+            jsonStr = jsonMatch[0];
+        }
+        
+        jsonStr = jsonStr.trim();
+        const questions: IMCQ[] = JSON.parse(jsonStr);
+        
+        // Validate and sanitize
+        return questions.slice(0, count).map(q => ({
+            question: q.question || '',
+            options: Array.isArray(q.options) ? q.options.slice(0, 4) : [],
+            correctAnswer: typeof q.correctAnswer === 'number' ? Math.min(Math.max(q.correctAnswer, 0), 3) : 0,
+            difficulty: difficulty,
+        }));
+    } catch (error) {
+        console.error('Failed to parse MCQ response:', error);
+        return [];
+    }
+}
+
+// Generate MCQs - Try LongCat first, then Replicate, then Gemini, then fallback
 export async function generateMCQs(
     jobTitle: string,
     jobDescription: string,
@@ -49,7 +84,54 @@ export async function generateMCQs(
     count: number = 10
 ): Promise<IMCQ[]> {
 
-    // Try Replicate (Llama) first if token is available
+    const difficultyDesc = difficulty === 'easy'
+        ? 'basic, fundamental concepts that any qualified candidate should know'
+        : 'advanced, challenging technical questions that test deep expertise';
+
+    const mcqPrompt = `You are an expert technical interviewer. Generate ${count} unique multiple choice questions for a "${jobTitle}" position.
+
+Job Description:
+${jobDescription || 'General ' + jobTitle + ' role responsibilities'}
+
+Requirements:
+- Difficulty level: ${difficulty.toUpperCase()} (${difficultyDesc})
+- Each question must have exactly 4 options (A, B, C, D)
+- Only one correct answer per question
+- Questions should be relevant to the job role and practical skills
+- ${difficulty === 'hard' ? 'Include scenario-based and problem-solving questions' : 'Focus on fundamental concepts and definitions'}
+- Make questions unique and different from each other
+
+Return ONLY a valid JSON array with this exact structure:
+[
+  {
+    "question": "Question text here?",
+    "options": ["Option A", "Option B", "Option C", "Option D"],
+    "correctAnswer": 0,
+    "difficulty": "${difficulty}"
+  }
+]
+
+where correctAnswer is the index (0-3) of the correct option.
+
+IMPORTANT: Return ONLY the JSON array, no markdown, no explanation, no code blocks.`;
+
+    // Try LongCat FIRST if API key is available
+    if (process.env.LONGCAT_API_KEY) {
+        try {
+            console.log('🐱 Trying LongCat-Flash-Chat for MCQ generation...');
+            const { generateWithLongCat } = await import('./longcatService');
+            const response = await generateWithLongCat(mcqPrompt, 4000);
+            const questions = parseAndValidateMCQs(response, difficulty, count);
+            if (questions.length > 0) {
+                console.log(`✅ Successfully generated ${questions.length} MCQs via LongCat`);
+                return questions;
+            }
+        } catch (error: any) {
+            console.warn('⚠️ LongCat failed:', error.message);
+        }
+    }
+
+    // Try Replicate (Llama) as second option
     if (process.env.REPLICATE_API_TOKEN) {
         try {
             console.log('🦙 Trying Replicate (Llama 3)...');
