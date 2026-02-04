@@ -1,5 +1,6 @@
 import React, { useRef, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import {
     Upload,
     Linkedin,
@@ -17,7 +18,11 @@ import {
     Users,
     Clock,
     XCircle,
-    Filter
+    Filter,
+    ArrowUpDown,
+    CheckSquare,
+    Square,
+    X
 } from 'lucide-react';
 import { candidatesApi, interviewsApi, assessmentApi } from '@/lib/api';
 import { Job, Candidate } from '@/types';
@@ -61,6 +66,13 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
     const [selectedCandidateForInvite, setSelectedCandidateForInvite] = useState<Candidate | null>(null);
     const [actionLoading, setActionLoading] = useState<string | null>(null); // candidateId being processed
 
+    // Search, Sort, and Bulk Selection states
+    const [searchQuery, setSearchQuery] = useState('');
+    const [sortBy, setSortBy] = useState<'score' | 'name' | 'date'>('score');
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+    const [selectedCandidates, setSelectedCandidates] = useState<string[]>([]);
+    const [bulkActionLoading, setBulkActionLoading] = useState(false);
+
     // Derive title and description from job or props
     const jobTitle = job?.title || propJobTitle || '';
     const jobDescription = job?.description || propJobDescription || '';
@@ -77,17 +89,40 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
         { id: 'SELECTED', label: 'Selected', icon: CheckCircle2, count: serverCandidates.filter(c => c.stage === 'SELECTED').length },
     ];
 
-    // Combine server candidates and local pending ones, filtered by stage
+    // Combine server candidates and local pending ones, filtered by stage, search, and sorted
     const allCandidates = useMemo(() => {
-        const serverMapped = serverCandidates
+        let serverMapped = serverCandidates
             .filter(c => activeStageFilter === 'ALL' || c.stage === activeStageFilter)
             .map(c => ({
                 ...c,
                 localId: c._id,
                 status: 'completed' as const
             }));
+
+        // Apply search filter
+        if (searchQuery.trim()) {
+            const query = searchQuery.toLowerCase();
+            serverMapped = serverMapped.filter(c =>
+                c.name?.toLowerCase().includes(query) ||
+                c.email?.toLowerCase().includes(query)
+            );
+        }
+
+        // Apply sorting
+        serverMapped.sort((a, b) => {
+            let comparison = 0;
+            if (sortBy === 'score') {
+                comparison = (a.compatibilityScore || 0) - (b.compatibilityScore || 0);
+            } else if (sortBy === 'name') {
+                comparison = (a.name || '').localeCompare(b.name || '');
+            } else if (sortBy === 'date') {
+                comparison = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+            }
+            return sortOrder === 'desc' ? -comparison : comparison;
+        });
+
         return [...localCandidates, ...serverMapped];
-    }, [localCandidates, serverCandidates, activeStageFilter]);
+    }, [localCandidates, serverCandidates, activeStageFilter, searchQuery, sortBy, sortOrder]);
 
     const handleFileDrop = (e: React.DragEvent) => {
         e.preventDefault();
@@ -187,7 +222,7 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
 
         } catch (error: any) {
             console.error('Failed to promote candidate:', error);
-            // Show inline error instead of alert
+            toast.error(error.response?.data?.error || 'Failed to start assessment');
             setServerCandidates(prev => prev.map(c =>
                 c._id === candidateId ? {
                     ...c,
@@ -211,9 +246,10 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
             await candidatesApi.updateStage(candidate._id, 'REJECTED');
             // Remove from list or mark as rejected
             setServerCandidates(prev => prev.filter(c => c._id !== candidate._id));
+            toast.success(`${candidate.name || 'Candidate'} rejected`);
         } catch (error: any) {
             console.error('Failed to reject candidate:', error);
-            console.error('Failed to reject candidate');
+            toast.error('Failed to reject candidate');
         } finally {
             setActionLoading(null);
         }
@@ -242,10 +278,10 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
 
             setShowInviteModal(false);
             setSelectedCandidateForInvite(null);
-            console.log(`Interview invitation sent to ${email}!`);
+            toast.success(`Interview invitation sent to ${email}!`);
         } catch (error: any) {
             console.error('Failed to send invite:', error);
-            console.error('Failed to send interview invitation');
+            toast.error('Failed to send interview invitation');
         } finally {
             setActionLoading(null);
         }
@@ -258,17 +294,80 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
             setServerCandidates(prev => prev.map(c =>
                 c._id === candidateId ? { ...c, stage: 'MANUAL_INTERVIEW' as any } : c
             ));
+            toast.success('Candidate moved to Manual Interview');
         } catch (error: any) {
             console.error('Failed to move to manual interview:', error);
-            console.error('Failed to move candidate to manual interview');
+            toast.error('Failed to move candidate to manual interview');
         } finally {
             setActionLoading(null);
+        }
+    };
+
+    // Bulk Selection Handlers
+    const toggleCandidateSelection = (id: string) => {
+        setSelectedCandidates(prev =>
+            prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]
+        );
+    };
+
+    const toggleSelectAll = () => {
+        const completedIds = allCandidates
+            .filter(c => c.status === 'completed' && c._id)
+            .map(c => c._id!);
+
+        if (selectedCandidates.length === completedIds.length) {
+            setSelectedCandidates([]);
+        } else {
+            setSelectedCandidates(completedIds);
+        }
+    };
+
+    const handleBulkReject = async () => {
+        if (selectedCandidates.length === 0) return;
+
+        setBulkActionLoading(true);
+        const toastId = toast.loading(`Rejecting ${selectedCandidates.length} candidates...`);
+
+        try {
+            await Promise.all(
+                selectedCandidates.map(id => candidatesApi.updateStage(id, 'REJECTED'))
+            );
+            setServerCandidates(prev => prev.filter(c => !selectedCandidates.includes(c._id)));
+            setSelectedCandidates([]);
+            toast.success(`Successfully rejected ${selectedCandidates.length} candidates`, { id: toastId });
+        } catch (error) {
+            toast.error('Failed to reject some candidates', { id: toastId });
+        } finally {
+            setBulkActionLoading(false);
+        }
+    };
+
+    const handleBulkPromote = async () => {
+        if (selectedCandidates.length === 0) return;
+
+        setBulkActionLoading(true);
+        const toastId = toast.loading(`Promoting ${selectedCandidates.length} candidates...`);
+
+        try {
+            await Promise.all(
+                selectedCandidates.map(id => assessmentApi.start(id))
+            );
+            setServerCandidates(prev => prev.map(c =>
+                selectedCandidates.includes(c._id) ? { ...c, stage: 'AI_INTERVIEW' as any } : c
+            ));
+            setSelectedCandidates([]);
+            toast.success(`Successfully promoted ${selectedCandidates.length} candidates to AI Interview`, { id: toastId });
+        } catch (error) {
+            toast.error('Failed to promote some candidates', { id: toastId });
+        } finally {
+            setBulkActionLoading(false);
         }
     };
 
     const handleEvaluateAll = () => {
         const pending = localCandidates.filter(c => c.status === 'pending');
         pending.forEach(handleEvaluate);
+        toast.success(`Started evaluation for ${pending.length} candidates`);
     };
 
     const pendingCount = localCandidates.filter(c => c.status === 'pending').length;
@@ -443,6 +542,109 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
 
             {/* Candidate List */}
             <div className="space-y-6">
+                {/* Search, Sort, and Bulk Actions Bar */}
+                <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-4 p-4 bg-slate-500/5 rounded-2xl border border-slate-500/10">
+                    {/* Search Input */}
+                    <div className="relative flex-1">
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 opacity-40" />
+                        <input
+                            type="text"
+                            placeholder="Search by name or email..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="w-full pl-11 pr-4 py-3 bg-slate-500/10 border border-slate-500/10 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+                        />
+                        {searchQuery && (
+                            <button
+                                onClick={() => setSearchQuery('')}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-slate-500/20 rounded-lg transition-colors"
+                            >
+                                <X className="w-4 h-4 opacity-50" />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Sort Dropdown */}
+                    <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-widest opacity-40">Sort:</span>
+                        <select
+                            value={`${sortBy}-${sortOrder}`}
+                            onChange={(e) => {
+                                const [by, order] = e.target.value.split('-') as ['score' | 'name' | 'date', 'asc' | 'desc'];
+                                setSortBy(by);
+                                setSortOrder(order);
+                            }}
+                            className="px-4 py-2.5 border border-slate-500/10 rounded-xl text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
+                            style={{
+                                background: 'var(--surface)',
+                                color: 'var(--text)',
+                            }}
+                        >
+                            <option value="score-desc" style={{ background: 'var(--surface)', color: 'var(--text)' }}>Score ↓</option>
+                            <option value="score-asc" style={{ background: 'var(--surface)', color: 'var(--text)' }}>Score ↑</option>
+                            <option value="name-asc" style={{ background: 'var(--surface)', color: 'var(--text)' }}>Name A-Z</option>
+                            <option value="name-desc" style={{ background: 'var(--surface)', color: 'var(--text)' }}>Name Z-A</option>
+                            <option value="date-desc" style={{ background: 'var(--surface)', color: 'var(--text)' }}>Newest First</option>
+                            <option value="date-asc" style={{ background: 'var(--surface)', color: 'var(--text)' }}>Oldest First</option>
+                        </select>
+                    </div>
+
+                    {/* Select All Checkbox */}
+                    <button
+                        onClick={toggleSelectAll}
+                        className="flex items-center gap-2 px-4 py-2.5 bg-slate-500/10 hover:bg-slate-500/20 border border-slate-500/10 rounded-xl transition-colors"
+                    >
+                        {selectedCandidates.length > 0 && selectedCandidates.length === allCandidates.filter(c => c.status === 'completed').length ? (
+                            <CheckSquare className="w-4 h-4 text-blue-500" />
+                        ) : (
+                            <Square className="w-4 h-4 opacity-40" />
+                        )}
+                        <span className="text-[10px] font-bold uppercase tracking-widest">
+                            {selectedCandidates.length > 0 ? `${selectedCandidates.length} Selected` : 'Select All'}
+                        </span>
+                    </button>
+                </div>
+
+                {/* Bulk Actions Bar (shows when candidates are selected) */}
+                {selectedCandidates.length > 0 && (
+                    <div className="flex items-center justify-between p-4 bg-blue-600/10 border border-blue-600/20 rounded-2xl animate-fadeIn">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold">
+                                {selectedCandidates.length}
+                            </div>
+                            <span className="text-sm font-bold">candidates selected</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <button
+                                onClick={handleBulkReject}
+                                disabled={bulkActionLoading}
+                                className="px-4 py-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2"
+                            >
+                                <XCircle className="w-4 h-4" />
+                                Reject All
+                            </button>
+                            <button
+                                onClick={handleBulkPromote}
+                                disabled={bulkActionLoading}
+                                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 shadow-lg shadow-emerald-600/30"
+                            >
+                                {bulkActionLoading ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                    <CheckCircle2 className="w-4 h-4" />
+                                )}
+                                Promote All
+                            </button>
+                            <button
+                                onClick={() => setSelectedCandidates([])}
+                                className="p-2.5 hover:bg-slate-500/20 rounded-xl transition-colors"
+                            >
+                                <X className="w-4 h-4 opacity-50" />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
                 <div className="flex items-center justify-between px-2">
                     <h3 className="text-[10px] font-black uppercase tracking-[0.3em] opacity-30">Active Evaluations</h3>
                     <span className="text-[10px] font-black opacity-20 italic hidden sm:inline">{allCandidates.length} Total Identified</span>
@@ -464,8 +666,25 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
                             >
                                 {/* Main Content */}
                                 <div className="p-4 sm:p-5">
-                                    {/* Row 1: Score + Name */}
+                                    {/* Row 1: Checkbox + Score + Name */}
                                     <div className="flex items-center gap-4 mb-3">
+                                        {/* Selection Checkbox */}
+                                        {cand.status === 'completed' && cand._id && (
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    toggleCandidateSelection(cand._id!);
+                                                }}
+                                                className={`flex-shrink-0 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all ${selectedCandidates.includes(cand._id)
+                                                    ? 'bg-blue-600 border-blue-600'
+                                                    : 'border-slate-500/30 hover:border-blue-500/50'
+                                                    }`}
+                                            >
+                                                {selectedCandidates.includes(cand._id) && (
+                                                    <CheckCircle2 className="w-4 h-4 text-white" />
+                                                )}
+                                            </button>
+                                        )}
                                         {/* Score Badge */}
                                         <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex-shrink-0 flex items-center justify-center ${cand.status === 'completed'
                                             ? scoreColor === 'green' ? 'bg-green-600/10 border-2 border-green-500/30'
