@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { candidatesApi, jobsApi, assessmentApi } from '@/lib/api';
 import { Candidate, Job } from '@/types';
-import { Users, Briefcase, Star, Tag, MessageSquare, Phone, Clock, Search, Plus, X, CalendarPlus, CalendarDays, Archive, CheckSquare, Square, PlayCircle, Loader2 } from 'lucide-react';
+import { Users, Briefcase, Star, Tag, MessageSquare, Phone, Clock, Search, Plus, X, CalendarPlus, CalendarDays, Archive, CheckSquare, Square, PlayCircle, Loader2, Trash2, Eye } from 'lucide-react';
 
 const stageColors: Record<string, string> = {
     SOURCING: 'badge-info',
@@ -60,6 +60,10 @@ function CandidatesContent() {
     // Note modal
     const [showNoteModal, setShowNoteModal] = useState<string | null>(null);
     const [newNote, setNewNote] = useState('');
+
+    // Delete modal
+    const [deleteModalCandidate, setDeleteModalCandidate] = useState<ExtendedCandidate | null>(null);
+    const [deleting, setDeleting] = useState(false);
 
     const fetchCandidates = useCallback(async () => {
         try {
@@ -295,6 +299,21 @@ function CandidatesContent() {
             fetchCandidates();
         } catch (error) {
             console.error('Failed to reject candidate:', error);
+        }
+    };
+
+    // Delete Candidate
+    const handleDeleteCandidate = async () => {
+        if (!deleteModalCandidate) return;
+        setDeleting(true);
+        try {
+            await candidatesApi.delete(deleteModalCandidate._id);
+            setCandidates(candidates.filter(c => c._id !== deleteModalCandidate._id));
+            setDeleteModalCandidate(null);
+        } catch (error) {
+            console.error('Failed to delete candidate:', error);
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -594,6 +613,13 @@ function CandidatesContent() {
                                 >
                                     <MessageSquare className="w-4 h-4" />
                                 </button>
+                                <button
+                                    onClick={() => setDeleteModalCandidate(candidate)}
+                                    className="p-2.5 rounded-xl bg-red-600/10 text-red-600 hover:bg-red-600 hover:text-white transition-all"
+                                    title="Delete Candidate"
+                                >
+                                    <Trash2 className="w-4 h-4" />
+                                </button>
                                 {!candidate.compatibilityScore && (
                                     <button
                                         onClick={() => handleAnalyze(candidate._id)}
@@ -762,6 +788,61 @@ function CandidatesContent() {
                         <div className="flex gap-4">
                             <button onClick={() => setShowNoteModal(null)} className="btn btn-secondary flex-1">Cancel</button>
                             <button onClick={() => handleAddNote(showNoteModal)} className="btn btn-primary flex-1">Save Note</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Confirmation Modal */}
+            {deleteModalCandidate && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="rounded-2xl shadow-2xl max-w-md w-full p-8" style={{ background: 'var(--surface)' }}>
+                        <div className="flex items-center justify-between mb-6">
+                            <h3 className="text-lg font-black uppercase tracking-tight text-red-600 flex items-center gap-2">
+                                <Trash2 className="w-5 h-5" />
+                                Delete Candidate
+                            </h3>
+                            <button
+                                onClick={() => setDeleteModalCandidate(null)}
+                                className="p-2 rounded-lg hover:bg-slate-500/10 transition-all"
+                            >
+                                <X className="w-5 h-5 opacity-60" />
+                            </button>
+                        </div>
+
+                        <p className="text-sm font-medium opacity-70 mb-4">
+                            Are you sure you want to delete this candidate?
+                        </p>
+                        <div className="p-4 rounded-xl bg-red-600/5 border border-red-600/10 mb-6">
+                            <p className="font-black text-lg">{deleteModalCandidate.name}</p>
+                            <p className="text-sm opacity-60">{deleteModalCandidate.email}</p>
+                        </div>
+                        <p className="text-xs font-bold text-red-600 mb-6">
+                            ⚠️ This action cannot be undone. All candidate data will be permanently removed.
+                        </p>
+
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setDeleteModalCandidate(null)}
+                                disabled={deleting}
+                                className="flex-1 px-4 py-3 rounded-xl border border-slate-500/20 text-[10px] font-black uppercase tracking-widest hover:bg-slate-500/10 transition-all"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleDeleteCandidate}
+                                disabled={deleting}
+                                className="flex-1 px-4 py-3 rounded-xl bg-red-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-red-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                            >
+                                {deleting ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                    <>
+                                        <Trash2 className="w-4 h-4" />
+                                        Delete
+                                    </>
+                                )}
+                            </button>
                         </div>
                     </div>
                 </div>

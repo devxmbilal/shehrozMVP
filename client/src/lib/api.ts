@@ -94,6 +94,7 @@ export const candidatesApi = {
     list: (params?: { jobId?: string; stage?: string; minScore?: number }) =>
         api.get('/candidates', { params }),
     get: (id: string) => api.get(`/candidates/${id}`),
+    delete: (id: string) => api.delete(`/candidates/${id}`),
     upload: (formData: FormData) =>
         api.post('/candidates/upload', formData, {
             headers: { 'Content-Type': 'multipart/form-data' },

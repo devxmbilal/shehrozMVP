@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import {
     Edit3,
@@ -7,13 +9,6 @@ import {
     Copy,
     CheckCircle2,
     Briefcase,
-    Target,
-    CheckSquare,
-    Gift,
-    MapPin,
-    Building2,
-    Users,
-    Clock
 } from 'lucide-react';
 
 interface JobDescriptionDisplayProps {
@@ -21,14 +16,6 @@ interface JobDescriptionDisplayProps {
     formData?: any;
     onDownload?: () => void;
     onUpdate?: (newDescription: string) => void;
-}
-
-interface ParsedSection {
-    title: string;
-    icon: React.ElementType;
-    color: string;
-    bgColor: string;
-    content: string[];
 }
 
 export default function JobDescriptionDisplay({
@@ -41,83 +28,6 @@ export default function JobDescriptionDisplay({
     const [editableText, setEditableText] = useState(jobDescription);
     const [copied, setCopied] = useState(false);
 
-    // Parse job description into sections
-    const parseSections = (text: string): ParsedSection[] => {
-        if (!text) return [];
-
-        const sections: ParsedSection[] = [];
-        const lines = text.split('\n').filter(line => line.trim());
-
-        // Header info
-        const headerLines = lines.slice(0, 6).filter(l => l.includes(':'));
-        if (headerLines.length > 0) {
-            sections.push({
-                title: 'Job Overview',
-                icon: Briefcase,
-                color: 'text-blue-600',
-                bgColor: 'bg-blue-50 dark:bg-blue-950/30',
-                content: headerLines
-            });
-        }
-
-        // Responsibilities
-        const respIndex = text.toLowerCase().indexOf('duties and responsibilities') ||
-            text.toLowerCase().indexOf('responsibilities') ||
-            text.toLowerCase().indexOf('key impact');
-        if (respIndex > -1) {
-            const respSection = text.substring(respIndex).split('\n\n')[0];
-            const respBullets = respSection.split('\n').filter(l => l.trim().startsWith('•') || l.trim().startsWith('-') || l.trim().startsWith('*')).slice(0, 8);
-            if (respBullets.length > 0) {
-                sections.push({
-                    title: 'Responsibilities',
-                    icon: Target,
-                    color: 'text-emerald-600',
-                    bgColor: 'bg-emerald-50 dark:bg-emerald-950/30',
-                    content: respBullets.map(b => b.replace(/^[•\-\*]\s*/, '').trim())
-                });
-            }
-        }
-
-        // Requirements/Knowledge/Skills
-        const reqIndex = text.toLowerCase().indexOf('knowledge and experience') ||
-            text.toLowerCase().indexOf('requirements') ||
-            text.toLowerCase().indexOf('what you bring');
-        if (reqIndex > -1) {
-            const reqSection = text.substring(reqIndex).split('\n\n')[0];
-            const reqBullets = reqSection.split('\n').filter(l => l.trim().startsWith('•') || l.trim().startsWith('-') || l.trim().startsWith('*')).slice(0, 6);
-            if (reqBullets.length > 0) {
-                sections.push({
-                    title: 'Requirements',
-                    icon: CheckSquare,
-                    color: 'text-purple-600',
-                    bgColor: 'bg-purple-50 dark:bg-purple-950/30',
-                    content: reqBullets.map(b => b.replace(/^[•\-\*]\s*/, '').trim())
-                });
-            }
-        }
-
-        // Benefits/What We Offer
-        const benefitsIndex = text.toLowerCase().indexOf('what we offer') ||
-            text.toLowerCase().indexOf('benefits');
-        if (benefitsIndex > -1) {
-            const benefitsSection = text.substring(benefitsIndex).split('\n\n')[0];
-            const benefitsBullets = benefitsSection.split('\n').filter(l => l.trim().startsWith('•') || l.trim().startsWith('-') || l.trim().startsWith('*')).slice(0, 5);
-            if (benefitsBullets.length > 0) {
-                sections.push({
-                    title: 'What We Offer',
-                    icon: Gift,
-                    color: 'text-orange-600',
-                    bgColor: 'bg-orange-50 dark:bg-orange-950/30',
-                    content: benefitsBullets.map(b => b.replace(/^[•\-\*]\s*/, '').trim())
-                });
-            }
-        }
-
-        return sections;
-    };
-
-    const sections = parseSections(editableText || jobDescription);
-
     const handleSave = () => {
         if (onUpdate) {
             onUpdate(editableText);
@@ -129,6 +39,117 @@ export default function JobDescriptionDisplay({
         await navigator.clipboard.writeText(jobDescription);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
+    };
+
+    // Format the JD text with proper styling for sections
+    const formatJDText = (text: string): React.ReactNode[] => {
+        if (!text) return [];
+
+        const lines = text.split('\n');
+        const elements: React.ReactNode[] = [];
+
+        lines.forEach((line, index) => {
+            const trimmedLine = line.trim();
+
+            // Skip empty lines but add spacing
+            if (!trimmedLine) {
+                elements.push(<div key={index} className="h-3" />);
+                return;
+            }
+
+            // Section headers (all caps followed by colon)
+            if (/^[A-Z][A-Z\s&]+:$/.test(trimmedLine) || /^[A-Z][A-Z\s&]+:/.test(trimmedLine) && !trimmedLine.includes('•')) {
+                const headerMatch = trimmedLine.match(/^([A-Z][A-Z\s&]+)(:.*)?$/);
+                if (headerMatch && trimmedLine === trimmedLine.toUpperCase().replace(/[^A-Z\s&:]/g, trimmedLine)) {
+                    elements.push(
+                        <div key={index} className="mt-6 mb-3">
+                            <h3 className="text-sm font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 border-b border-blue-200 dark:border-blue-800 pb-2">
+                                {trimmedLine.replace(':', '')}
+                            </h3>
+                        </div>
+                    );
+                    return;
+                }
+            }
+
+            // Header info lines (Job Title:, Location:, etc.)
+            if (/^(Job Title|Job Location|Function|Employment Type|Line Manager|Job Grade|Position ID):/i.test(trimmedLine)) {
+                const [label, ...valueParts] = trimmedLine.split(':');
+                const value = valueParts.join(':').trim();
+                elements.push(
+                    <div key={index} className="flex items-start gap-4 py-1 font-mono text-sm">
+                        <span className="font-bold text-slate-600 dark:text-slate-400 w-40 flex-shrink-0">{label}:</span>
+                        <span className="font-semibold" style={{ color: 'var(--text)' }}>{value}</span>
+                    </div>
+                );
+                return;
+            }
+
+            // Bullet points
+            if (trimmedLine.startsWith('•') || trimmedLine.startsWith('-') || trimmedLine.startsWith('*')) {
+                const content = trimmedLine.replace(/^[•\-\*]\s*/, '').trim();
+
+                // KPI bullets with colon
+                if (content.includes(':')) {
+                    const [kpiLabel, ...kpiValueParts] = content.split(':');
+                    const kpiValue = kpiValueParts.join(':').trim();
+                    elements.push(
+                        <div key={index} className="flex items-start gap-3 py-1.5 pl-4">
+                            <span className="text-blue-500 mt-1.5">•</span>
+                            <div className="flex-1">
+                                <span className="font-bold" style={{ color: 'var(--text)' }}>{kpiLabel}:</span>
+                                <span className="font-medium ml-1 opacity-80" style={{ color: 'var(--text)' }}>{kpiValue}</span>
+                            </div>
+                        </div>
+                    );
+                } else {
+                    elements.push(
+                        <div key={index} className="flex items-start gap-3 py-1.5 pl-4">
+                            <span className="text-blue-500 mt-1.5">•</span>
+                            <span className="font-medium leading-relaxed opacity-90" style={{ color: 'var(--text)' }}>{content}</span>
+                        </div>
+                    );
+                }
+                return;
+            }
+
+            // Role relationships (Internal/External lines)
+            if (trimmedLine.startsWith('Internal:') || trimmedLine.startsWith('External:')) {
+                const [relLabel, ...relValueParts] = trimmedLine.split(':');
+                const relValue = relValueParts.join(':').trim();
+                elements.push(
+                    <div key={index} className="flex items-start gap-3 py-1.5 pl-4">
+                        <span className="text-purple-500 mt-1.5">•</span>
+                        <div>
+                            <span className="font-bold text-purple-600 dark:text-purple-400">{relLabel}:</span>
+                            <span className="font-medium ml-2 opacity-80" style={{ color: 'var(--text)' }}>{relValue}</span>
+                        </div>
+                    </div>
+                );
+                return;
+            }
+
+            // Section headers (UPPERCASE without colon or with content after)
+            if (trimmedLine === trimmedLine.toUpperCase() && trimmedLine.length > 5 && !trimmedLine.includes(':')) {
+                elements.push(
+                    <div key={index} className="mt-6 mb-3">
+                        <h3 className="text-sm font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 border-b border-blue-200 dark:border-blue-800 pb-2">
+                            {trimmedLine}
+                        </h3>
+                    </div>
+                );
+                return;
+            }
+
+            // Regular text
+            elements.push(
+                <p key={index} className="font-medium leading-relaxed opacity-90 py-1" style={{ color: 'var(--text)' }}>
+                    {trimmedLine}
+                </p>
+            );
+        });
+
+        return elements;
     };
 
     if (isEditing) {
@@ -162,140 +183,78 @@ export default function JobDescriptionDisplay({
                 <textarea
                     value={editableText}
                     onChange={(e) => setEditableText(e.target.value)}
-                    className="w-full min-h-[400px] rounded-2xl p-6 text-sm leading-relaxed font-medium bg-white dark:bg-slate-900 border-2 border-blue-500 ring-4 ring-blue-500/10 resize-none"
-                    style={{
-                        fontFamily: formData?.usageType === 'External Job Posting' ? 'inherit' : "'Courier New', Courier, monospace",
-                        color: 'var(--text)'
-                    }}
+                    className="w-full min-h-[500px] max-h-[600px] rounded-2xl p-6 text-sm leading-relaxed font-medium border-2 border-blue-500 ring-4 ring-blue-500/10 resize-none font-mono overflow-y-auto"
+                    style={{ color: 'var(--text)', background: 'var(--surface)' }}
                 />
             </div>
         );
     }
 
-    if (!jobDescription || sections.length === 0) {
+    if (!jobDescription) {
         return (
             <div className="relative group">
-                <textarea
-                    value={jobDescription}
-                    readOnly
-                    placeholder="Intelligence output will materialize here after parameters are finalized..."
-                    className="w-full min-h-[250px] rounded-2xl p-6 text-sm leading-relaxed font-medium transition-all resize-none shadow-inner bg-slate-500/5 border border-transparent"
-                    style={{ color: 'var(--text)' }}
-                />
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-20">
-                    <Briefcase className="w-12 h-12 mb-2" />
-                    <p className="text-[10px] font-black uppercase tracking-widest">Awaiting Simulation</p>
+                <div className="w-full min-h-[250px] rounded-2xl p-6 flex flex-col items-center justify-center shadow-inner bg-slate-500/5 border border-transparent">
+                    <Briefcase className="w-12 h-12 mb-2 opacity-20" />
+                    <p className="text-[10px] font-black uppercase tracking-widest opacity-20">Awaiting JD Generation</p>
+                    <p className="text-xs opacity-40 mt-2">Fill in the form and click Generate to create a Job Description</p>
                 </div>
             </div>
         );
     }
 
-    // Extract job title and location from the first section
-    const jobTitleLine = sections[0]?.content.find(l => l.toLowerCase().includes('job title') || l.toLowerCase().includes('title'));
-    const jobTitle = jobTitleLine ? jobTitleLine.split(':')[1]?.trim() : formData?.role || 'Position';
-    const locationLine = sections[0]?.content.find(l => l.toLowerCase().includes('location') || l.toLowerCase().includes('job location'));
-    const location = locationLine ? locationLine.split(':')[1]?.trim() : formData?.location || 'TBD';
-
     return (
-        <div className="space-y-6 animate-fadeIn">
-            {/* Header Section */}
-            <div className="flex items-start justify-between gap-4">
-                <div className="flex-1">
-                    <h3 className="text-sm font-black uppercase tracking-tight flex items-center gap-2 opacity-60 mb-4">
-                        <div className="w-1 h-4 bg-emerald-500 rounded-full"></div>
-                        Generated Job Description
-                    </h3>
-                    <div className="p-6 rounded-2xl bg-gradient-to-br from-blue-600/10 via-indigo-600/10 to-purple-600/10 border border-blue-500/20">
-                        <h1 className="text-2xl font-black uppercase tracking-tight mb-3" style={{ color: 'var(--text)' }}>
-                            {jobTitle}
-                        </h1>
-                        <div className="flex flex-wrap items-center gap-4 text-sm font-bold opacity-70">
-                            {location && (
-                                <div className="flex items-center gap-2">
-                                    <MapPin className="w-4 h-4 text-blue-600" />
-                                    {location}
-                                </div>
-                            )}
-                            {formData?.employmentType && (
-                                <div className="flex items-center gap-2">
-                                    <Clock className="w-4 h-4 text-emerald-600" />
-                                    {formData.employmentType}
-                                </div>
-                            )}
-                            {formData?.orgStructure && (
-                                <div className="flex items-center gap-2">
-                                    <Building2 className="w-4 h-4 text-purple-600" />
-                                    {formData.orgStructure}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
+        <div className="space-y-4 animate-fadeIn">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black uppercase tracking-tight flex items-center gap-2 opacity-60">
+                    <div className="w-1 h-4 bg-emerald-500 rounded-full"></div>
+                    Generated Job Description
+                </h3>
 
                 {/* Action Buttons */}
                 <div className="flex gap-2">
                     <button
                         onClick={handleCopy}
-                        className="p-3 rounded-xl bg-slate-500/10 hover:bg-slate-500/20 transition-all group"
+                        className="p-2.5 rounded-xl bg-slate-500/10 hover:bg-slate-500/20 transition-all group"
                         title="Copy to clipboard"
                     >
                         {copied ? (
-                            <CheckCircle2 className="w-5 h-5 text-green-600" />
+                            <CheckCircle2 className="w-4 h-4 text-green-600" />
                         ) : (
-                            <Copy className="w-5 h-5 opacity-60 group-hover:opacity-100" />
+                            <Copy className="w-4 h-4 opacity-60 group-hover:opacity-100" />
                         )}
                     </button>
                     {onDownload && (
                         <button
                             onClick={onDownload}
-                            className="p-3 rounded-xl bg-slate-500/10 hover:bg-slate-500/20 transition-all group"
+                            className="p-2.5 rounded-xl bg-slate-500/10 hover:bg-slate-500/20 transition-all group"
                             title="Download as .doc"
                         >
-                            <Download className="w-5 h-5 opacity-60 group-hover:opacity-100" />
+                            <Download className="w-4 h-4 opacity-60 group-hover:opacity-100" />
                         </button>
                     )}
                     <button
                         onClick={() => setIsEditing(true)}
-                        className="p-3 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 border border-blue-600/20 transition-all group"
+                        className="p-2.5 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 border border-blue-600/20 transition-all group"
                         title="Edit document"
                     >
-                        <Edit3 className="w-5 h-5 text-blue-600" />
+                        <Edit3 className="w-4 h-4 text-blue-600" />
                     </button>
                 </div>
             </div>
 
-            {/* Sections Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {sections.slice(1).map((section, index) => {
-                    const Icon = section.icon;
-                    return (
-                        <div
-                            key={index}
-                            className={`p-6 rounded-2xl border border-slate-500/10 ${section.bgColor} backdrop-blur-sm transition-all hover:shadow-lg hover:scale-[1.02]`}
-                        >
-                            <div className="flex items-center gap-3 mb-4">
-                                <div className={`p-2 rounded-xl bg-white/50 dark:bg-slate-900/50 ${section.color}`}>
-                                    <Icon className="w-5 h-5" />
-                                </div>
-                                <h3 className={`text-sm font-black uppercase tracking-tight ${section.color}`}>
-                                    {section.title}
-                                </h3>
-                            </div>
-                            <ul className="space-y-3">
-                                {section.content.map((item, i) => (
-                                    <li key={i} className="flex items-start gap-3 text-sm font-medium leading-relaxed opacity-80">
-                                        <div className={`w-1.5 h-1.5 rounded-full ${section.color.replace('text-', 'bg-')} mt-2 flex-shrink-0`}></div>
-                                        <span className="flex-1">{item}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    );
-                })}
+            {/* JD Content - Professional Formatted Display with Scroll */}
+            <div
+                className="rounded-2xl border border-slate-500/10 p-8 shadow-lg max-h-[600px] overflow-y-auto"
+                style={{ background: 'var(--surface)' }}
+            >
+                <div className="max-w-none">
+                    {formatJDText(jobDescription)}
+                </div>
             </div>
 
             {/* Footer Info */}
-            <div className="flex items-center justify-between p-4 rounded-xl bg-slate-500/5 border border-slate-500/10">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-500/5 border border-slate-500/10">
                 <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
                     <span className="text-[10px] font-black uppercase tracking-widest opacity-40">Ready for Deployment</span>
