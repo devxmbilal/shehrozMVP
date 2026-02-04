@@ -31,7 +31,13 @@ const PORT = process.env.PORT || 5000;
 // Middleware
 app.use(helmet());
 app.use(cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    origin: [
+        'http://localhost:3000',
+        'http://localhost:3005',
+        'http://52.76.165.218:3005',
+        'http://52.76.165.218:3000',
+        process.env.CLIENT_URL || ''
+    ].filter(Boolean),
     credentials: true,
 }));
 app.use(morgan('dev'));
