@@ -306,11 +306,11 @@ function CandidatesContent() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-6 mb-8">
                 <div>
-                    <h1 className="text-4xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>Talent Management</h1>
-                    <p className="opacity-60 mt-1 font-medium italic">Curate and manage your candidate pipeline</p>
+                    <h1 className="text-4xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>Candidate Pipeline</h1>
+                    <p className="opacity-60 mt-1 font-medium italic">Upload CVs & Manage Your Assessment Pipeline</p>
                 </div>
                 <button onClick={() => setShowUpload(true)} className="p-3 px-6 rounded-xl bg-blue-600 text-white shadow-xl shadow-blue-600/20 flex items-center gap-2 font-black uppercase text-[10px] tracking-widest hover:scale-[1.02] transition-transform">
-                    <Plus className="w-4 h-4" /> Ingest Candidate
+                    <Plus className="w-4 h-4" /> Upload CV
                 </button>
             </div>
 

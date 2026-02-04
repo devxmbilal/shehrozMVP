@@ -37,8 +37,8 @@ export default function InterviewsPage() {
         <div className="animate-fadeIn">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-6 mb-10">
                 <div>
-                    <h1 className="text-4xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>Interview Hub</h1>
-                    <p className="opacity-60 mt-1 font-medium italic">Monitor and evaluate active vetting sessions</p>
+                    <h1 className="text-4xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>Manual Interview</h1>
+                    <p className="opacity-60 mt-1 font-medium italic">Schedule and track in-person/video interviews</p>
                 </div>
             </div>
 

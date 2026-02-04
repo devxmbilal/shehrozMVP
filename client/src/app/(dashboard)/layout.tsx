@@ -32,10 +32,10 @@ interface SidebarItem {
 
 const allSidebarItems: SidebarItem[] = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Jobs', href: '/jobs', icon: Briefcase },
-    { name: 'Candidates', href: '/candidates', icon: Users },
-    { name: 'Interviews', href: '/interviews', icon: MessageSquare },
-    { name: 'Assessments', href: '/assessments', icon: ClipboardCheck, minRole: 'HR' },
+    { name: 'JD & CV Assessment', href: '/jobs', icon: Briefcase },
+    { name: 'Candidate Pipeline', href: '/candidates', icon: Users },
+    { name: 'AI Assessment', href: '/assessments', icon: ClipboardCheck, minRole: 'HR' },
+    { name: 'Manual Interview', href: '/interviews', icon: MessageSquare },
     { name: 'Email Agent', href: '/email-agent', icon: Mail, minRole: 'ADMIN' },
     { name: 'Reports', href: '/reports', icon: BarChart2, minRole: 'HR' },
     { name: 'Activity Logs', href: '/activity-logs', icon: Activity, minRole: 'ADMIN' },

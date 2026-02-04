@@ -39,11 +39,11 @@ export default function JobsPage() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-6 mb-10">
                 <div>
-                    <h1 className="text-4xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>Open Roles</h1>
-                    <p className="opacity-60 mt-1 font-medium italic">Architect your organization's human capital</p>
+                    <h1 className="text-4xl font-black uppercase tracking-tight" style={{ color: 'var(--text)' }}>JD & CV Assessment</h1>
+                    <p className="opacity-60 mt-1 font-medium italic">Create Job Descriptions & Assess Candidate CVs</p>
                 </div>
                 <Link href="/jobs/new" className="p-3 px-6 rounded-xl bg-blue-600 text-white shadow-xl shadow-blue-600/20 flex items-center gap-2 font-black uppercase text-[10px] tracking-widest hover:scale-[1.02] transition-transform">
-                    + Launch New Role
+                    + Create New JD
                 </Link>
             </div>
 
