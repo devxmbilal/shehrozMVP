@@ -164,7 +164,13 @@ function parseResponse(response: string): GeneratedJD {
 
     if (jsonMatch) {
         try {
-            requirements = JSON.parse(jsonMatch[1]);
+            const parsed = JSON.parse(jsonMatch[1]);
+            requirements = {
+                education: parsed.education || [],
+                experience: parsed.experience || [],
+                skills: parsed.skills || [],
+                certifications: parsed.certifications || [],
+            };
         } catch (e) {
             console.error('Failed to parse requirements JSON:', e);
         }

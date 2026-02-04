@@ -40,7 +40,60 @@ router.get('/token/:token', async (req: Request, res: Response): Promise<void> =
         // Get config for pass percentage
         const config = await AssessmentConfig.findOne({ job: assessment.job });
 
-        // Don't send correct answers to client
+        res.json({
+            assessment: {
+                _id: assessment._id,
+                status: assessment.status,
+                // Omit candidate details until verified
+                job: assessment.job,
+                company: assessment.company,
+                round1: {
+                    totalQuestions: assessment.round1.totalQuestions,
+                    // Don't send questions yet - wait for verification
+                    questions: [],
+                    attempts: assessment.round1.attempts,
+                },
+                tokenExpiresAt: assessment.tokenExpiresAt,
+            },
+            config: {
+                passPercentage: config?.round1PassPercentage || 60,
+                timeLimit: 25, // minutes
+            }
+        });
+    } catch (error) {
+        console.error('Get assessment by token error:', error);
+        res.status(500).json({ error: 'Failed to get assessment' });
+    }
+});
+
+// Verify candidate email for this assessment
+router.post('/token/:token/verify', [
+    body('email').isEmail().normalizeEmail(),
+], async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { token } = req.params;
+        const { email } = req.body;
+
+        const assessment = await Assessment.findOne({ assessmentToken: token })
+            .populate('candidate', 'name email')
+            .populate('job', 'title description')
+            .populate('company', 'name logo');
+
+        if (!assessment) {
+            res.status(404).json({ error: 'Assessment not found' });
+            return;
+        }
+
+        // Check if email matches
+        const candidate = assessment.candidate as any;
+        if (candidate.email.toLowerCase() !== email.toLowerCase()) {
+            res.status(401).json({ error: 'Email verification failed. Please enter the email where you received the link.' });
+            return;
+        }
+
+        const config = await AssessmentConfig.findOne({ job: assessment.job });
+
+        // Now safe to send everything
         const questionsWithoutAnswers = assessment.round1.questions.map(q => ({
             question: q.question,
             options: q.options,
@@ -48,6 +101,7 @@ router.get('/token/:token', async (req: Request, res: Response): Promise<void> =
         }));
 
         res.json({
+            success: true,
             assessment: {
                 _id: assessment._id,
                 status: assessment.status,
@@ -62,15 +116,11 @@ router.get('/token/:token', async (req: Request, res: Response): Promise<void> =
                     expiresAt: assessment.round1.expiresAt,
                 },
                 tokenExpiresAt: assessment.tokenExpiresAt,
-            },
-            config: {
-                passPercentage: config?.round1PassPercentage || 60,
-                timeLimit: 15, // minutes
             }
         });
     } catch (error) {
-        console.error('Get assessment by token error:', error);
-        res.status(500).json({ error: 'Failed to get assessment' });
+        console.error('Verify email error:', error);
+        res.status(500).json({ error: 'Verification failed' });
     }
 });
 
@@ -105,7 +155,7 @@ router.post('/token/:token/start', async (req: Request, res: Response): Promise<
         assessment.status = 'ROUND1_IN_PROGRESS';
         assessment.round1.attempts = 1;
         assessment.round1.startedAt = new Date();
-        assessment.round1.expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes from now
+        assessment.round1.expiresAt = new Date(Date.now() + 25 * 60 * 1000); // 25 minutes from now
 
         await assessment.save();
 

@@ -5,6 +5,7 @@ import multer from 'multer';
 import { Candidate, Job } from '../models';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 import { analyzeCV } from '../services/gemini/cvAnalyzer';
+import { generateInterviewQuestions } from '../services/gemini/questionGenerator';
 import { parseDocument } from '../services/parser';
 import { logActivity } from '../utils/logger';
 
@@ -87,6 +88,31 @@ router.get('/:id', param('id').isMongoId(), async (req: AuthRequest, res: Respon
     } catch (error) {
         console.error('Get candidate error:', error);
         res.status(500).json({ error: 'Failed to fetch candidate' });
+    }
+});
+
+// Get suggested interview questions for a candidate
+router.get('/:id/suggested-questions', param('id').isMongoId(), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const candidate = await Candidate.findById(req.params.id);
+        if (!candidate) {
+            res.status(404).json({ error: 'Candidate not found' });
+            return;
+        }
+
+        // Verify company ownership via job
+        const job = await Job.findOne({ _id: candidate.job, company: req.user?.company });
+        if (!job) {
+            res.status(404).json({ error: 'Unauthorized or job not found' });
+            return;
+        }
+
+        const questions = await generateInterviewQuestions(job.description, candidate.cvText);
+
+        res.json({ questions });
+    } catch (error) {
+        console.error('Generate suggested questions error:', error);
+        res.status(500).json({ error: 'Failed to generate interview questions' });
     }
 });
 

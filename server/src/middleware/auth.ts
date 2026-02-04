@@ -9,7 +9,7 @@ export interface AuthRequest extends Request {
 
 // Role hierarchy (higher index = more permissions)
 // CANDIDATE is separate track, not in main hierarchy
-const ROLE_HIERARCHY: UserRole[] = ['CANDIDATE', 'HR', 'ADMIN', 'SUPER_ADMIN'];
+const ROLE_HIERARCHY: UserRole[] = ['USER', 'HR', 'ADMIN', 'SUPER_ADMIN'];
 
 export const getRoleLevel = (role: UserRole): number => {
     return ROLE_HIERARCHY.indexOf(role);
@@ -54,8 +54,8 @@ export const authMiddleware = async (
             return;
         }
 
-        // Check if company subscription is valid (for non-SUPER_ADMIN and non-CANDIDATE)
-        if (user.role !== 'SUPER_ADMIN' && user.role !== 'CANDIDATE' && user.company) {
+        // Check if company subscription is valid (for non-SUPER_ADMIN and non-USER)
+        if (user.role !== 'SUPER_ADMIN' && user.role !== 'USER' && user.company) {
             const company = await Company.findById(user.company);
             if (company && !company.isActive) {
                 res.status(403).json({ error: 'Company subscription is inactive. Please contact support.' });
@@ -120,7 +120,7 @@ export const requireMinRole = (minRole: UserRole) => {
 export const superAdminOnly = requireRole('SUPER_ADMIN');
 export const adminAndAbove = requireMinRole('ADMIN');
 export const hrAndAbove = requireMinRole('HR');
-export const candidateOnly = requireRole('CANDIDATE');
+export const userOnly = requireRole('USER');
 
 // Company scope middleware - ensures user can only access their company's data
 export const companyScope = (req: AuthRequest, res: Response, next: NextFunction): void => {

@@ -133,9 +133,9 @@ router.post(
                     isActive: user.isActive,
                 },
             });
-        } catch (error) {
-            console.error('Create user error:', error);
-            res.status(500).json({ error: 'Failed to create user' });
+        } catch (error: any) {
+            console.error('Create user error details:', error);
+            res.status(500).json({ error: error.message || 'Failed to create user' });
         }
     }
 );

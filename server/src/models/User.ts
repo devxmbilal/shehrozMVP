@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
-export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'HR' | 'CANDIDATE';
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'HR' | 'USER';
 
 export interface IUser extends Document {
     email: string;
@@ -11,12 +11,12 @@ export interface IUser extends Document {
     createdBy?: Types.ObjectId;
     isActive: boolean;
 
-    // For CANDIDATE role - application tracking
+    // For USER role - application tracking (previously CANDIDATE)
     appliedJobs?: Types.ObjectId[];
     assessmentStatus?: 'PENDING' | 'QUALIFIED' | 'FAILED';
     assessmentScore?: number;
 
-    // Profile fields (especially for candidates)
+    // Profile fields (especially for candidates/users)
     phone?: string;
     avatar?: string;
     resumeUrl?: string;
@@ -49,8 +49,8 @@ const userSchema = new Schema<IUser>(
         },
         role: {
             type: String,
-            enum: ['SUPER_ADMIN', 'ADMIN', 'HR', 'CANDIDATE'],
-            default: 'CANDIDATE',
+            enum: ['SUPER_ADMIN', 'ADMIN', 'HR', 'USER'],
+            default: 'USER',
         },
         company: {
             type: Schema.Types.ObjectId,
@@ -66,7 +66,7 @@ const userSchema = new Schema<IUser>(
             default: true,
         },
 
-        // Candidate specific
+        // USER specific (previously CANDIDATE)
         appliedJobs: [{
             type: Schema.Types.ObjectId,
             ref: 'Job',
@@ -98,13 +98,14 @@ const userSchema = new Schema<IUser>(
 // Index for faster queries
 userSchema.index({ company: 1 });
 userSchema.index({ role: 1 });
-userSchema.index({ email: 1 });
+// email: unique already creates an index, so removing this duplicate
+// userSchema.index({ email: 1 });
 
-// Validation: company required for non-SUPER_ADMIN and non-CANDIDATE
+// Validation: company required for non-SUPER_ADMIN and non-USER
 userSchema.pre('save', function (next) {
-    // SUPER_ADMIN and CANDIDATE don't need a company
-    // SUPER_ADMIN is platform-level, CANDIDATE applies to jobs from any company
-    if (this.role !== 'SUPER_ADMIN' && this.role !== 'CANDIDATE' && !this.company) {
+    // SUPER_ADMIN and USER don't need a company
+    // SUPER_ADMIN is platform-level, USER (candidate track) applies to jobs from any company
+    if (this.role !== 'SUPER_ADMIN' && this.role !== 'USER' && !this.company) {
         next(new Error('Company is required for this role'));
     }
     next();

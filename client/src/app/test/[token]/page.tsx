@@ -57,6 +57,11 @@ export default function PublicAssessmentPage() {
     const [submitting, setSubmitting] = useState(false);
     const [result, setResult] = useState<Result | null>(null);
 
+    // Email verification state
+    const [isVerified, setIsVerified] = useState(false);
+    const [verifying, setVerifying] = useState(false);
+    const [verificationEmail, setVerificationEmail] = useState('');
+
     const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
     // Fetch assessment data
@@ -130,11 +135,39 @@ export default function PublicAssessmentPage() {
             }
 
             setTestStarted(true);
-            setTimeLeft(config?.timeLimit ? config.timeLimit * 60 : 15 * 60);
+            setTimeLeft(config?.timeLimit ? config.timeLimit * 60 : 25 * 60);
         } catch (err) {
             setError('Failed to start assessment');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleVerifyEmail = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
+        if (!verificationEmail) return;
+
+        try {
+            setVerifying(true);
+            setError(null);
+            const res = await fetch(`${API_BASE}/api/public-assessment/token/${token}/verify`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: verificationEmail }),
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                setError(data.error);
+                return;
+            }
+
+            setAssessment(data.assessment);
+            setIsVerified(true);
+        } catch (err) {
+            setError('Verification failed');
+        } finally {
+            setVerifying(false);
         }
     };
 
@@ -252,6 +285,68 @@ export default function PublicAssessmentPage() {
         );
     }
 
+    // Email Verification State
+    if (!isVerified && assessment) {
+        return (
+            <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-4">
+                <div className="bg-slate-800/50 backdrop-blur border border-slate-700/50 rounded-2xl p-8 max-w-md w-full">
+                    <div className="text-center mb-8">
+                        <div className="w-16 h-16 bg-blue-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <Clock className="w-8 h-8 text-blue-500" />
+                        </div>
+                        <h1 className="text-2xl font-bold text-white mb-2">Verify Your Access</h1>
+                        <p className="text-slate-400">Please enter the email address where you received the assessment link.</p>
+                    </div>
+
+                    <form onSubmit={handleVerifyEmail} className="space-y-6">
+                        <div>
+                            <label htmlFor="email" className="block text-sm font-medium text-slate-400 mb-2">
+                                Email Address
+                            </label>
+                            <input
+                                id="email"
+                                type="email"
+                                required
+                                value={verificationEmail}
+                                onChange={(e) => setVerificationEmail(e.target.value)}
+                                placeholder="Enter your email"
+                                className="w-full bg-slate-900/50 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-sans"
+                            />
+                        </div>
+
+                        {error && (
+                            <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 flex items-start gap-3">
+                                <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                                <p className="text-red-500 text-sm">{error}</p>
+                            </div>
+                        )}
+
+                        <button
+                            type="submit"
+                            disabled={verifying || !verificationEmail}
+                            className="w-full py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl font-bold shadow-lg shadow-blue-600/25 hover:shadow-blue-600/40 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                        >
+                            {verifying ? (
+                                <Loader2 className="w-5 h-5 animate-spin" />
+                            ) : (
+                                <>
+                                    Verify Email
+                                    <ArrowRight className="w-5 h-5" />
+                                </>
+                            )}
+                        </button>
+                    </form>
+
+                    <div className="mt-8 pt-8 border-t border-slate-700/50 text-center">
+                        <p className="text-xs text-slate-500 uppercase tracking-[0.2em] font-black">
+                            Powered by SAHROS
+                        </p>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
     // Welcome/Start state
     if (!testStarted && assessment) {
         return (
@@ -288,7 +383,7 @@ export default function PublicAssessmentPage() {
                         </div>
                         <div className="flex justify-between items-center py-3 border-b border-slate-700/50">
                             <span className="text-slate-400">Time Limit</span>
-                            <span className="text-white font-bold">{config?.timeLimit || 15} Minutes</span>
+                            <span className="text-white font-bold">{config?.timeLimit || 25} Minutes</span>
                         </div>
                         <div className="flex justify-between items-center py-3 border-b border-slate-700/50">
                             <span className="text-slate-400">Pass Percentage</span>
@@ -350,8 +445,8 @@ export default function PublicAssessmentPage() {
 
                         {/* Timer */}
                         <div className={`flex items-center gap-2 px-4 py-2 rounded-xl font-mono text-lg font-bold ${timeLeft <= 60 ? 'bg-red-500/20 text-red-500' :
-                                timeLeft <= 300 ? 'bg-yellow-500/20 text-yellow-500' :
-                                    'bg-blue-500/20 text-blue-500'
+                            timeLeft <= 300 ? 'bg-yellow-500/20 text-yellow-500' :
+                                'bg-blue-500/20 text-blue-500'
                             }`}>
                             <Clock className="w-5 h-5" />
                             {formatTime(timeLeft)}
@@ -391,14 +486,14 @@ export default function PublicAssessmentPage() {
                                 key={index}
                                 onClick={() => handleAnswerSelect(index)}
                                 className={`w-full p-5 rounded-xl text-left transition-all border-2 ${answers[currentQuestion.toString()] === index
-                                        ? 'bg-blue-600/20 border-blue-500 text-white'
-                                        : 'bg-slate-800/50 border-slate-700/50 text-slate-300 hover:border-slate-600'
+                                    ? 'bg-blue-600/20 border-blue-500 text-white'
+                                    : 'bg-slate-800/50 border-slate-700/50 text-slate-300 hover:border-slate-600'
                                     }`}
                             >
                                 <div className="flex items-center gap-4">
                                     <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold ${answers[currentQuestion.toString()] === index
-                                            ? 'bg-blue-500 text-white'
-                                            : 'bg-slate-700 text-slate-400'
+                                        ? 'bg-blue-500 text-white'
+                                        : 'bg-slate-700 text-slate-400'
                                         }`}>
                                         {String.fromCharCode(65 + index)}
                                     </span>
@@ -427,10 +522,10 @@ export default function PublicAssessmentPage() {
                                     key={idx}
                                     onClick={() => setCurrentQuestion(idx)}
                                     className={`w-3 h-3 rounded-full transition-all ${idx === currentQuestion
-                                            ? 'bg-blue-500 scale-125'
-                                            : answers[idx.toString()] !== undefined
-                                                ? 'bg-green-500'
-                                                : 'bg-slate-700'
+                                        ? 'bg-blue-500 scale-125'
+                                        : answers[idx.toString()] !== undefined
+                                            ? 'bg-green-500'
+                                            : 'bg-slate-700'
                                         }`}
                                 />
                             ))}

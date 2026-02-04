@@ -203,7 +203,7 @@ export default function CreateJobPage() {
         try {
             await jobsApi.update(generatedJob.job._id, {
                 status,
-                description: jobDescription
+                description: jobDescription,
             });
             router.push(`/jobs/${generatedJob.job._id}`);
         } catch (err: any) {

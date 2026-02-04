@@ -62,11 +62,9 @@ export default function CandidatePortalLayout({ children }: { children: React.Re
     };
 
     const navItems = [
-        { href: '/portal/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-        { href: '/portal/jobs', icon: Search, label: 'Browse Jobs' },
-        { href: '/portal/applications', icon: FileText, label: 'My Applications' },
+        { href: '/portal/dashboard', icon: LayoutDashboard, label: 'Performance Hub' },
         { href: '/portal/interviews', icon: Video, label: 'My Interviews' },
-        { href: '/portal/profile', icon: User, label: 'Profile' },
+        { href: '/portal/profile', icon: User, label: 'My Profile' },
     ];
 
     if (loading) {
