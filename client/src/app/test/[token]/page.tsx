@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Clock, CheckCircle, XCircle, AlertTriangle, Loader2, ArrowRight, ArrowLeft, Send } from 'lucide-react';
+import api from '@/lib/api';
 
 interface Question {
     question: string;
@@ -62,20 +63,16 @@ export default function PublicAssessmentPage() {
     const [verifying, setVerifying] = useState(false);
     const [verificationEmail, setVerificationEmail] = useState('');
 
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+
 
     // Fetch assessment data
     useEffect(() => {
         const fetchAssessment = async () => {
             try {
-                const res = await fetch(`${API_BASE}/api/public-assessment/token/${token}`);
-                const data = await res.json();
+                const res = await api.get(`/public-assessment/token/${token}`);
+                const data = res.data;
 
-                if (!res.ok) {
-                    setError(data.error || 'Failed to load assessment');
-                    return;
-                }
-
+                // Axios handles non-200 responses in catch block or via .data check
                 setAssessment(data.assessment);
                 setConfig(data.config);
 
@@ -87,15 +84,15 @@ export default function PublicAssessmentPage() {
                     const remaining = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
                     setTimeLeft(remaining);
                 }
-            } catch (err) {
-                setError('Failed to connect to server');
+            } catch (err: any) {
+                setError(err.response?.data?.error || 'Failed to load assessment');
             } finally {
                 setLoading(false);
             }
         };
 
         fetchAssessment();
-    }, [token, API_BASE]);
+    }, [token]);
 
     // Timer countdown
     useEffect(() => {
@@ -124,20 +121,13 @@ export default function PublicAssessmentPage() {
     const handleStartTest = async () => {
         try {
             setLoading(true);
-            const res = await fetch(`${API_BASE}/api/public-assessment/token/${token}/start`, {
-                method: 'POST',
-            });
-            const data = await res.json();
-
-            if (!res.ok) {
-                setError(data.error);
-                return;
-            }
+            const res = await api.post(`/public-assessment/token/${token}/start`);
+            const data = res.data;
 
             setTestStarted(true);
             setTimeLeft(config?.timeLimit ? config.timeLimit * 60 : 25 * 60);
-        } catch (err) {
-            setError('Failed to start assessment');
+        } catch (err: any) {
+            setError(err.response?.data?.error || 'Failed to start assessment');
         } finally {
             setLoading(false);
         }
@@ -150,22 +140,13 @@ export default function PublicAssessmentPage() {
         try {
             setVerifying(true);
             setError(null);
-            const res = await fetch(`${API_BASE}/api/public-assessment/token/${token}/verify`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: verificationEmail }),
-            });
-            const data = await res.json();
-
-            if (!res.ok) {
-                setError(data.error);
-                return;
-            }
+            const res = await api.post(`/public-assessment/token/${token}/verify`, { email: verificationEmail });
+            const data = res.data;
 
             setAssessment(data.assessment);
             setIsVerified(true);
-        } catch (err) {
-            setError('Verification failed');
+        } catch (err: any) {
+            setError(err.response?.data?.error || 'Verification failed');
         } finally {
             setVerifying(false);
         }
@@ -193,21 +174,11 @@ export default function PublicAssessmentPage() {
 
         try {
             setSubmitting(true);
-            const res = await fetch(`${API_BASE}/api/public-assessment/token/${token}/submit`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ answers }),
-            });
-            const data = await res.json();
-
-            if (!res.ok) {
-                setError(data.error);
-                return;
-            }
-
+            const res = await api.post(`/public-assessment/token/${token}/submit`, { answers });
+            const data = res.data;
             setResult(data.result);
-        } catch (err) {
-            setError('Failed to submit assessment');
+        } catch (err: any) {
+            setError(err.response?.data?.error || 'Failed to submit assessment');
         } finally {
             setSubmitting(false);
         }
