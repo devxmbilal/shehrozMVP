@@ -151,7 +151,7 @@ export default function UsersPage() {
         user.email.toLowerCase().includes(search.toLowerCase())
     );
 
-    if (loading) {
+    if (loading || !currentUser) {
         return (
             <div className="flex items-center justify-center h-64">
                 <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
@@ -209,7 +209,9 @@ export default function UsersPage() {
                     <tbody className="divide-y divide-slate-500/5">
                         {filteredUsers.map((user) => {
                             const RoleIcon = roleIcons[user.role] || UserIcon;
-                            const isCurrentUser = user._id === currentUser?.id || user.id === currentUser?.id;
+                            const currentUserId = currentUser?._id || currentUser?.id;
+                            const userId = user._id || user.id;
+                            const isCurrentUser = userId === currentUserId;
                             return (
                                 <tr key={user._id || user.id} className="hover:bg-blue-600/[0.02] transition-colors group">
                                     <td className="p-6">
