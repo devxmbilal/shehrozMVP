@@ -39,6 +39,12 @@ export interface Job {
         skills: string[];
         certifications: string[];
     };
+    interviewQuestions?: {
+        technical: string[];
+        behavioral: string[];
+        situational: string[];
+        roleSpecific: string[];
+    };
     status: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'CLOSED';
     company: string;
     createdBy: User;

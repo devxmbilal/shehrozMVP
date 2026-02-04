@@ -30,7 +30,7 @@ router.get('/config/:jobId', param('jobId').isMongoId(), async (req: AuthRequest
                 job: req.params.jobId,
                 round1PassPercentage: 60,
                 round2PassPercentage: 70,
-                round1QuestionCount: 10,
+                round1QuestionCount: 20,
                 round2QuestionCount: 10,
             });
         }
@@ -139,7 +139,7 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
             assessment.round1.percentage = 0;
             assessment.round1.passed = false;
             assessment.round1.startedAt = new Date();
-            assessment.round1.expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 Minutes
+            assessment.round1.expiresAt = new Date(Date.now() + 25 * 60 * 1000); // 25 Minutes
             assessment.round1.attempts += 1;
             assessment.status = 'ROUND1_IN_PROGRESS';
 
@@ -180,7 +180,7 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
                 percentage: 0,
                 passed: false,
                 attempts: 0, // Will become 1 when candidate starts
-                expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 Minutes test duration
+                expiresAt: new Date(Date.now() + 25 * 60 * 1000), // 25 Minutes test duration
             },
             status: 'PENDING', // Changed to PENDING until candidate starts
         });
@@ -208,7 +208,7 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
             assessmentLink: assessmentLink,
             expiresIn: '3 days',
             questionCount: round1Questions.length,
-            timeLimit: '15 minutes',
+            timeLimit: '25 minutes',
         });
 
         // Update invitation status

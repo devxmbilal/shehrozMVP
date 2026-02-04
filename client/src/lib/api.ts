@@ -108,6 +108,7 @@ export const candidatesApi = {
     updateStage: (id: string, stage: string) =>
         api.put(`/candidates/${id}/stage`, { stage }),
     compare: (jobId: string) => api.get(`/candidates/compare/${jobId}`),
+    getSuggestedQuestions: (id: string) => api.get(`/candidates/${id}/suggested-questions`),
 
 
     // Talent Pool

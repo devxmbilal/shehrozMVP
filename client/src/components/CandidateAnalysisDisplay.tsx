@@ -16,8 +16,11 @@ import {
     Award,
     MapPin,
     Phone,
+    Sparkles,
 } from 'lucide-react';
 import { Candidate } from '@/types';
+import { candidatesApi } from '@/lib/api';
+import InterviewQuestionsDisplay from './InterviewQuestionsDisplay';
 
 const DimensionBar = ({ label, score, justification }: { label: string; score: number; justification: string }) => {
     const getColor = (s: number) => {
@@ -62,6 +65,25 @@ export default function CandidateAnalysisDisplay({
     isLoading = false
 }: CandidateAnalysisDisplayProps) {
     const [showRejectConfirm, setShowRejectConfirm] = useState(false);
+    const [questions, setQuestions] = useState<string[] | null>(null);
+    const [loadingQuestions, setLoadingQuestions] = useState(false);
+
+    React.useEffect(() => {
+        const fetchQuestions = async () => {
+            if (!candidate._id) return;
+            try {
+                setLoadingQuestions(true);
+                const res = await candidatesApi.getSuggestedQuestions(candidate._id);
+                setQuestions(res.data.questions);
+            } catch (err) {
+                console.error('Failed to fetch suggested questions:', err);
+            } finally {
+                setLoadingQuestions(false);
+            }
+        };
+        fetchQuestions();
+    }, [candidate._id]);
+
     const evalRes = (candidate as any).aiAnalysis || (candidate as any).result;
 
     if (!evalRes) return <div className="text-center py-10 opacity-20">No analysis data available</div>;
@@ -380,6 +402,30 @@ export default function CandidateAnalysisDisplay({
                         </div>
                     )}
                 </div>
+            </div>
+
+            {/* Dynamic Interview Questions Section */}
+            <div className="p-8 rounded-[2rem] bg-slate-500/[0.03] border border-slate-500/10 relative overflow-hidden group">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-blue-600/5 rounded-full blur-[100px] -mr-32 -mt-32"></div>
+
+                <div className="flex items-center justify-between mb-8">
+                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] opacity-30 flex items-center gap-3">
+                        <Sparkles className="w-4 h-4 text-blue-500" /> Dynamic Interview Strategy
+                    </h3>
+                    {loadingQuestions && (
+                        <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-blue-500">
+                            <Loader2 className="w-3 h-3 animate-spin" /> Tailoring Questions...
+                        </div>
+                    )}
+                </div>
+
+                {questions ? (
+                    <InterviewQuestionsDisplay questions={questions} />
+                ) : !loadingQuestions ? (
+                    <div className="p-6 rounded-2xl bg-red-500/5 border border-red-500/10 text-center">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-red-500/60">Failed to load suggested questions</p>
+                    </div>
+                ) : null}
             </div>
         </div>
     );
