@@ -88,7 +88,7 @@ export default function InterviewQuestionsDisplay({ questions }: InterviewQuesti
                                 <h4 className="text-[10px] font-black uppercase tracking-widest opacity-80">{section.title}</h4>
                             </div>
                             <div className="p-4 space-y-3">
-                                {section.data.map((q, qIdx) => (
+                                {section.data.map((q: string, qIdx: number) => (
                                     <div key={qIdx} className="flex gap-3 group">
                                         <div className="flex-shrink-0 w-5 h-5 rounded-full bg-slate-500/5 flex items-center justify-center text-[10px] font-black opacity-30 group-hover:bg-blue-600/10 group-hover:text-blue-600 transition-colors">
                                             {qIdx + 1}
