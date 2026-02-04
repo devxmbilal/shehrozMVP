@@ -28,6 +28,12 @@ export interface IAssessment extends Document {
     job: Types.ObjectId;
     company: Types.ObjectId;
 
+    // Public Assessment Token (for unique link access)
+    assessmentToken: string;
+    tokenExpiresAt: Date;
+    invitationSent: boolean;
+    invitationSentAt?: Date;
+
     // Round 1 - Easy MCQs
     round1: IRoundResult;
 
@@ -162,6 +168,12 @@ const assessmentSchema = new Schema(
         },
         finalDecisionBy: { type: Schema.Types.ObjectId, ref: 'User' },
         finalDecisionAt: Date,
+
+        // Public Assessment Token
+        assessmentToken: { type: String, unique: true, sparse: true },
+        tokenExpiresAt: { type: Date },
+        invitationSent: { type: Boolean, default: false },
+        invitationSentAt: { type: Date },
     },
     { timestamps: true }
 );

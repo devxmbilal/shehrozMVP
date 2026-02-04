@@ -24,6 +24,7 @@ import assessmentRoutes from './routes/assessments';  // Updated to new 3-round 
 import superAdminRoutes from './routes/superAdmin';
 import candidatePortalRoutes from './routes/candidate';
 import emailAgentRoutes from './routes/emailAgent';
+import publicAssessmentRoutes from './routes/publicAssessment'; // Public assessment access
 
 const app: Application = express();
 const PORT = process.env.PORT || 5000;
@@ -70,6 +71,7 @@ app.use('/api/assessment', assessmentRoutes);
 app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/candidate', candidatePortalRoutes);
 app.use('/api/email-agent', emailAgentRoutes);
+app.use('/api/public-assessment', publicAssessmentRoutes); // Public token-based access
 
 // 404 Handler
 app.use((req: Request, res: Response) => {

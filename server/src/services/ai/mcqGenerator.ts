@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { SystemConfig } from '../../models';
 import { IMCQ } from '../../models/Assessment';
+import { generateMCQsWithLlama } from './replicateService';
 
 // Get AI configuration from database or env
 async function getAIConfig() {
@@ -40,13 +41,29 @@ async function getAIConfig() {
 // Sleep function for retry delay
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-// Generate MCQs using Gemini with retry logic
+// Generate MCQs - Try Replicate first, then Gemini, then fallback
 export async function generateMCQs(
     jobTitle: string,
     jobDescription: string,
     difficulty: 'easy' | 'hard',
     count: number = 10
 ): Promise<IMCQ[]> {
+
+    // Try Replicate (Llama) first if token is available
+    if (process.env.REPLICATE_API_TOKEN) {
+        try {
+            console.log('🦙 Trying Replicate (Llama 3)...');
+            const llamaQuestions = await generateMCQsWithLlama(jobTitle, jobDescription, difficulty, count);
+            if (llamaQuestions && llamaQuestions.length > 0) {
+                return llamaQuestions as IMCQ[];
+            }
+        } catch (error: any) {
+            console.warn('⚠️ Replicate failed:', error.message);
+            console.log('🔄 Falling back to Gemini...');
+        }
+    }
+
+    // Try Gemini as fallback
     const config = await getAIConfig();
 
     if (!config.apiKey) {

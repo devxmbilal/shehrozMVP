@@ -1,41 +1,40 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { generateWithLlama } from '../ai/replicateService';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 interface CVAnalysisResult {
-    compatibilityScore: number;
-    executiveSummary: string;
-    email?: string;
-    name?: string;
-    dimensionScores: {
-        technicalFit: { score: number; justification: string };
-        experienceQuality: { score: number; justification: string };
-        culturalFit: { score: number; justification: string };
-    };
-    crossFunctionalAnalysis: {
-        isPivot: boolean;
-        transferableSkills: string[];
-        analysis: string;
-    };
-    structuredAnalysis: {
-        experienceRelevance: string;
-        technicalSkillsMatch: Array<{ skill: string; proficiency: string }>;
-        achievementsAndImpact: string;
-        softSkills: string[];
-        potentialRedFlags: string[];
-    };
-    suggestedQuestions: {
-        technical: string[];
-        behavioral: string[];
-        leadership: string[];
-        functional: string[];
-    };
+  compatibilityScore: number;
+  executiveSummary: string;
+  email?: string;
+  name?: string;
+  dimensionScores: {
+    technicalFit: { score: number; justification: string };
+    experienceQuality: { score: number; justification: string };
+    culturalFit: { score: number; justification: string };
+  };
+  crossFunctionalAnalysis: {
+    isPivot: boolean;
+    transferableSkills: string[];
+    analysis: string;
+  };
+  structuredAnalysis: {
+    experienceRelevance: string;
+    technicalSkillsMatch: Array<{ skill: string; proficiency: string }>;
+    achievementsAndImpact: string;
+    softSkills: string[];
+    potentialRedFlags: string[];
+  };
+  suggestedQuestions: {
+    technical: string[];
+    behavioral: string[];
+    leadership: string[];
+    functional: string[];
+  };
 }
 
 export async function analyzeCV(cvText: string, jobDescription: string): Promise<CVAnalysisResult> {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-
-    const prompt = `You are an expert HR analyst and recruiter. Analyze this CV against the job description and provide a high-precision, multi-dimensional evaluation.
+  const prompt = `You are an expert HR analyst and recruiter. Analyze this CV against the job description and provide a high-precision, multi-dimensional evaluation.
 
 JOB DESCRIPTION:
 ${jobDescription}
@@ -90,21 +89,45 @@ Scoring Guidelines:
 
 IMPORTANT: Respond with ONLY the JSON object. Do not include markdown formatting or extra text.`;
 
-    try {
+  try {
+    let responseText: string;
+
+    // Try Replicate (Llama) first
+    if (process.env.REPLICATE_API_TOKEN) {
+      try {
+        console.log('🦙 Analyzing CV with Llama...');
+        responseText = await generateWithLlama(prompt, 3000);
+      } catch (llamaError: any) {
+        console.warn('⚠️ Replicate failed, trying Gemini:', llamaError.message);
+        // Fall through to Gemini
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
         const result = await model.generateContent(prompt);
-        let responseText = result.response.text();
-
-        // Clean up response - remove markdown code blocks if present
-        responseText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-
-        const analysis: CVAnalysisResult = JSON.parse(responseText);
-
-        // Validate and clamp score
-        analysis.compatibilityScore = Math.max(0, Math.min(100, Math.round(analysis.compatibilityScore)));
-
-        return analysis;
-    } catch (error) {
-        console.error('Gemini CV analysis error:', error);
-        throw new Error('Failed to analyze CV');
+        responseText = result.response.text();
+      }
+    } else {
+      // Use Gemini directly
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+      const result = await model.generateContent(prompt);
+      responseText = result.response.text();
     }
+
+    // Clean up response - remove markdown code blocks if present
+    responseText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+
+    // Extract JSON if there's other text
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      responseText = jsonMatch[0];
+    }
+
+    const analysis: CVAnalysisResult = JSON.parse(responseText);
+
+    // Validate and clamp score
+    analysis.compatibilityScore = Math.max(0, Math.min(100, Math.round(analysis.compatibilityScore)));
+
+    return analysis;
+  } catch (error) {
+    console.error('CV analysis error:', error);
+    throw new Error('Failed to analyze CV');
+  }
 }

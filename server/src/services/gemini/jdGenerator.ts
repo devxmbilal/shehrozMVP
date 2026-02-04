@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
 import { getActiveAIProviders, AIProvider } from '../aiConfig';
+import { generateWithLlama } from '../ai/replicateService';
 
 interface JDInput {
     role: string;
@@ -208,14 +209,25 @@ async function generateWithOpenAI(apiKey: string, model: string, prompt: string)
 }
 
 export async function generateJobDescription(input: JDInput): Promise<GeneratedJD> {
-    const providers = await getActiveAIProviders();
-
-    if (providers.length === 0) {
-        throw new Error('No active AI providers configured. Please configure AI settings in Super Admin panel.');
-    }
-
     const prompt = buildPrompt(input);
     let lastError: Error | null = null;
+
+    // Try Replicate (Llama) FIRST if token is available
+    if (process.env.REPLICATE_API_TOKEN) {
+        try {
+            console.log('🦙 Trying Replicate (Llama 3) for JD generation...');
+            const response = await generateWithLlama(prompt, 3000);
+            console.log('✅ Successfully generated JD using Replicate (Llama)');
+            return parseResponse(response);
+        } catch (error: any) {
+            console.warn('⚠️ Replicate failed:', error.message);
+            lastError = error;
+            // Fall through to other providers
+        }
+    }
+
+    // Fallback to configured providers (Gemini/OpenAI)
+    const providers = await getActiveAIProviders();
 
     // Try each provider in priority order
     for (const provider of providers) {
@@ -250,9 +262,6 @@ export async function structureJD(jdText: string): Promise<{
     seniority: string;
     requirements: any;
 }> {
-    const providers = await getActiveAIProviders();
-    if (providers.length === 0) throw new Error('No AI providers');
-
     const prompt = `
         Analyze the following Job Description text and extract key structural information.
         Return ONLY valid JSON.
@@ -273,6 +282,23 @@ export async function structureJD(jdText: string): Promise<{
             }
         }
     `;
+
+    // Try Replicate first
+    if (process.env.REPLICATE_API_TOKEN) {
+        try {
+            console.log('🦙 Structuring JD with Llama...');
+            const response = await generateWithLlama(prompt, 2000);
+            const jsonMatch = response.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+                return JSON.parse(jsonMatch[0]);
+            }
+        } catch (error: any) {
+            console.warn('⚠️ Replicate structureJD failed:', error.message);
+        }
+    }
+
+    // Fallback to configured providers
+    const providers = await getActiveAIProviders();
 
     for (const provider of providers) {
         try {
