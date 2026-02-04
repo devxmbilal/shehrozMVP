@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import AIChatWidget from '@/components/AIChatWidget';
 import { UserRole } from '@/types';
+import { Toaster } from 'react-hot-toast';
 import {
     LayoutDashboard,
     Briefcase,
@@ -170,6 +171,28 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
             {/* AI Chat Widget */}
             <AIChatWidget />
+
+            {/* Toast Notifications */}
+            <Toaster
+                position="top-right"
+                toastOptions={{
+                    duration: 4000,
+                    style: {
+                        background: 'var(--surface)',
+                        color: 'var(--text)',
+                        border: '1px solid var(--surface-border)',
+                        borderRadius: '12px',
+                        fontSize: '14px',
+                        fontWeight: '600',
+                    },
+                    success: {
+                        iconTheme: { primary: '#10b981', secondary: 'white' },
+                    },
+                    error: {
+                        iconTheme: { primary: '#ef4444', secondary: 'white' },
+                    },
+                }}
+            />
         </div>
     );
 }
