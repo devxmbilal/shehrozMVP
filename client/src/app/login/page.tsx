@@ -20,8 +20,16 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await login(email, password);
-      router.push('/dashboard');
+      const user = await login(email, password);
+
+      if (user.role === 'CANDIDATE') {
+        // Sync with candidate portal storage
+        localStorage.setItem('candidateToken', localStorage.getItem('token') || '');
+        localStorage.setItem('candidateUser', JSON.stringify(user));
+        router.push('/portal/dashboard');
+      } else {
+        router.push('/dashboard');
+      }
     } catch (err: any) {
       setError(err.response?.data?.error || 'Login failed');
     } finally {

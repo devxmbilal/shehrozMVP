@@ -23,14 +23,14 @@ const roleIcons: Record<UserRole, any> = {
     SUPER_ADMIN: ShieldCheck,
     ADMIN: Shield,
     HR: UserCog,
-    USER: UserIcon,
+    CANDIDATE: UserIcon,
 };
 
 const roleColors: Record<UserRole, string> = {
     SUPER_ADMIN: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
     ADMIN: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
     HR: 'bg-green-500/20 text-green-400 border-green-500/30',
-    USER: 'bg-slate-500/20 text-slate-400 border-slate-500/30',
+    CANDIDATE: 'bg-slate-500/20 text-slate-400 border-slate-500/30',
 };
 
 export default function UsersPage() {
@@ -45,7 +45,7 @@ export default function UsersPage() {
         name: '',
         email: '',
         password: '',
-        role: 'USER' as UserRole,
+        role: 'CANDIDATE' as UserRole,
     });
     const [formError, setFormError] = useState('');
     const [submitting, setSubmitting] = useState(false);
@@ -73,7 +73,7 @@ export default function UsersPage() {
         try {
             await usersApi.create(formData);
             setShowAddModal(false);
-            setFormData({ name: '', email: '', password: '', role: 'USER' });
+            setFormData({ name: '', email: '', password: '', role: 'CANDIDATE' });
             fetchUsers();
         } catch (error: any) {
             setFormError(error.response?.data?.error || 'Failed to create user');
@@ -102,7 +102,7 @@ export default function UsersPage() {
             await usersApi.update(editingUser._id || editingUser.id, updateData);
             setShowEditModal(false);
             setEditingUser(null);
-            setFormData({ name: '', email: '', password: '', role: 'USER' });
+            setFormData({ name: '', email: '', password: '', role: 'CANDIDATE' });
             fetchUsers();
         } catch (error: any) {
             setFormError(error.response?.data?.error || 'Failed to update user');
@@ -208,7 +208,7 @@ export default function UsersPage() {
                     </thead>
                     <tbody className="divide-y divide-slate-500/5">
                         {filteredUsers.map((user) => {
-                            const RoleIcon = roleIcons[user.role];
+                            const RoleIcon = roleIcons[user.role] || UserIcon;
                             const isCurrentUser = user._id === currentUser?.id || user.id === currentUser?.id;
                             return (
                                 <tr key={user._id || user.id} className="hover:bg-blue-600/[0.02] transition-colors group">
@@ -231,15 +231,15 @@ export default function UsersPage() {
                                             <select
                                                 value={user.role}
                                                 onChange={(e) => handleChangeRole(user._id || user.id, e.target.value as UserRole)}
-                                                className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all cursor-pointer bg-white/5 ${roleColors[user.role]}`}
+                                                className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all cursor-pointer bg-white/5 ${roleColors[user.role] || 'bg-slate-500/20 text-slate-400 border-slate-500/30'}`}
                                                 style={{ background: 'var(--surface-hover)', borderColor: 'var(--surface-border)' }}
                                             >
                                                 {currentUser?.role === 'SUPER_ADMIN' && <option value="ADMIN">ADMINISTRATOR</option>}
                                                 <option value="HR">RECRUITER / HR</option>
-                                                <option value="USER">CANDIDATE</option>
+                                                <option value="CANDIDATE">CANDIDATE</option>
                                             </select>
                                         ) : (
-                                            <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-black border uppercase tracking-widest ${roleColors[user.role]}`}>
+                                            <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-black border uppercase tracking-widest ${roleColors[user.role] || 'bg-slate-500/20 text-slate-400 border-slate-500/30'}`}>
                                                 <RoleIcon className="w-3.5 h-3.5" />
                                                 {user.role.replace('_', ' ')}
                                             </span>
@@ -289,7 +289,7 @@ export default function UsersPage() {
                                                 >
                                                     <Edit className="w-4 h-4" />
                                                 </button>
-                                                {currentUser?.role === 'SUPER_ADMIN' && (
+                                                {(currentUser?.role === 'SUPER_ADMIN' || currentUser?.role === 'ADMIN') && (
                                                     <button
                                                         onClick={() => handleDelete(user._id || user.id)}
                                                         className="p-2.5 rounded-xl hover:bg-red-600 text-red-500 hover:text-white transition-all shadow-lg hover:shadow-red-600/20 border border-transparent hover:border-red-600/20"
@@ -362,7 +362,7 @@ export default function UsersPage() {
                                 >
                                     {currentUser?.role === 'SUPER_ADMIN' && <option value="ADMIN">ADMINISTRATOR</option>}
                                     <option value="HR">RECRUITER / HR</option>
-                                    <option value="USER">CANDIDATE</option>
+                                    <option value="CANDIDATE">CANDIDATE</option>
                                 </select>
                             </div>
                             {formError && (
@@ -444,7 +444,7 @@ export default function UsersPage() {
                                 >
                                     {currentUser?.role === 'SUPER_ADMIN' && <option value="ADMIN">ADMINISTRATOR</option>}
                                     <option value="HR">RECRUITER / HR</option>
-                                    <option value="USER">CANDIDATE</option>
+                                    <option value="CANDIDATE">CANDIDATE</option>
                                 </select>
                             </div>
                             {formError && (
@@ -458,7 +458,7 @@ export default function UsersPage() {
                                     onClick={() => {
                                         setShowEditModal(false);
                                         setEditingUser(null);
-                                        setFormData({ name: '', email: '', password: '', role: 'USER' });
+                                        setFormData({ name: '', email: '', password: '', role: 'CANDIDATE' });
                                         setFormError('');
                                     }}
                                     className="btn btn-secondary flex-1 py-4 font-black uppercase text-[10px] tracking-widest"

@@ -17,11 +17,11 @@ router.get('/', adminAndAbove as any, async (req: AuthRequest, res: Response): P
         if (req.user?.role === 'SUPER_ADMIN') {
             // Super Admin sees all users
         } else if (req.user?.role === 'ADMIN') {
-            // Admin sees only users from their company that they created or HR/USER roles
+            // Admin sees only users from their company that they created or HR/CANDIDATE roles
             filter.company = req.user?.company;
             filter.$or = [
                 { createdBy: req.user?._id },
-                { role: { $in: ['HR', 'USER'] } }
+                { role: { $in: ['HR', 'CANDIDATE'] } }
             ];
         } else {
             // HR sees only their company users (shouldn't reach here due to adminAndAbove)
@@ -76,7 +76,7 @@ router.post(
         body('email').isEmail().normalizeEmail(),
         body('password').isLength({ min: 6 }),
         body('name').trim().notEmpty(),
-        body('role').isIn(['ADMIN', 'HR', 'USER']),
+        body('role').isIn(['ADMIN', 'HR', 'CANDIDATE']),
     ],
     async (req: AuthRequest, res: Response): Promise<void> => {
         try {
@@ -146,7 +146,7 @@ router.put(
     adminAndAbove as any,
     [
         param('id').isMongoId(),
-        body('role').isIn(['ADMIN', 'HR', 'USER']),
+        body('role').isIn(['ADMIN', 'HR', 'CANDIDATE']),
     ],
     async (req: AuthRequest, res: Response): Promise<void> => {
         try {
@@ -182,6 +182,75 @@ router.put(
         } catch (error) {
             console.error('Update role error:', error);
             res.status(500).json({ error: 'Failed to update role' });
+        }
+    }
+);
+
+// Update user details (name, email)
+router.put(
+    '/:id',
+    adminAndAbove as any,
+    [
+        param('id').isMongoId(),
+        body('email').isEmail().normalizeEmail(),
+        body('name').trim().notEmpty(),
+    ],
+    async (req: AuthRequest, res: Response): Promise<void> => {
+        try {
+            const user = await User.findById(req.params.id);
+            if (!user) {
+                res.status(404).json({ error: 'User not found' });
+                return;
+            }
+
+            // Non-Super Admins can only update users from their company
+            if (req.user?.role !== 'SUPER_ADMIN' &&
+                user.company.toString() !== req.user?.company._id.toString()) {
+                res.status(403).json({ error: 'Access denied' });
+                return;
+            }
+
+            const { name, email, password, role } = req.body;
+
+            // Check if email is already taken by another user
+            const existingUser = await User.findOne({ email, _id: { $ne: user._id } });
+            if (existingUser) {
+                res.status(400).json({ error: 'Email already in use' });
+                return;
+            }
+
+            user.name = name;
+            user.email = email;
+
+            // Update password if provided
+            if (password) {
+                const salt = await bcrypt.genSalt(10);
+                user.password = await bcrypt.hash(password, salt);
+            }
+
+            // Update role if provided and permitted
+            if (role && role !== user.role) {
+                // Cannot change own role via this route either
+                if (user._id.toString() === req.user?._id.toString()) {
+                    res.status(400).json({ error: 'Cannot change your own role' });
+                    return;
+                }
+
+                // Admins cannot promote to Admin
+                if (req.user?.role === 'ADMIN' && role === 'ADMIN') {
+                    res.status(403).json({ error: 'Admins cannot promote to Admin' });
+                    return;
+                }
+
+                user.role = role;
+            }
+
+            await user.save();
+
+            res.json({ user: { id: user._id, name: user.name, email: user.email, role: user.role } });
+        } catch (error) {
+            console.error('Update user error:', error);
+            res.status(500).json({ error: 'Failed to update user' });
         }
     }
 );
@@ -223,10 +292,10 @@ router.put(
     }
 );
 
-// Delete user (Super Admin only)
+// Delete user
 router.delete(
     '/:id',
-    superAdminOnly as any,
+    adminAndAbove as any,
     [param('id').isMongoId()],
     async (req: AuthRequest, res: Response): Promise<void> => {
         try {
@@ -236,9 +305,28 @@ router.delete(
                 return;
             }
 
+            // Non-Super Admins can only delete users from their company
+            if (req.user?.role !== 'SUPER_ADMIN' &&
+                user.company.toString() !== req.user?.company._id.toString()) {
+                res.status(403).json({ error: 'Access denied' });
+                return;
+            }
+
             // Cannot delete yourself
             if (user._id.toString() === req.user?._id.toString()) {
                 res.status(400).json({ error: 'Cannot delete yourself' });
+                return;
+            }
+
+            // Admins cannot delete other Admins
+            if (req.user?.role === 'ADMIN' && user.role === 'ADMIN') {
+                res.status(403).json({ error: 'Admins cannot delete other Admins' });
+                return;
+            }
+
+            // Admins cannot delete Super Admins
+            if (req.user?.role === 'ADMIN' && user.role === 'SUPER_ADMIN') {
+                res.status(403).json({ error: 'Access denied' });
                 return;
             }
 

@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
-export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'HR' | 'USER';
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'HR' | 'CANDIDATE';
 
 export interface IUser extends Document {
     email: string;
@@ -11,7 +11,7 @@ export interface IUser extends Document {
     createdBy?: Types.ObjectId;
     isActive: boolean;
 
-    // For USER role - application tracking (previously CANDIDATE)
+    // For CANDIDATE role - application tracking
     appliedJobs?: Types.ObjectId[];
     assessmentStatus?: 'PENDING' | 'QUALIFIED' | 'FAILED';
     assessmentScore?: number;
@@ -49,8 +49,8 @@ const userSchema = new Schema<IUser>(
         },
         role: {
             type: String,
-            enum: ['SUPER_ADMIN', 'ADMIN', 'HR', 'USER'],
-            default: 'USER',
+            enum: ['SUPER_ADMIN', 'ADMIN', 'HR', 'CANDIDATE'],
+            default: 'CANDIDATE',
         },
         company: {
             type: Schema.Types.ObjectId,
@@ -66,7 +66,7 @@ const userSchema = new Schema<IUser>(
             default: true,
         },
 
-        // USER specific (previously CANDIDATE)
+        // CANDIDATE specific
         appliedJobs: [{
             type: Schema.Types.ObjectId,
             ref: 'Job',
@@ -103,9 +103,9 @@ userSchema.index({ role: 1 });
 
 // Validation: company required for non-SUPER_ADMIN and non-USER
 userSchema.pre('save', function (next) {
-    // SUPER_ADMIN and USER don't need a company
-    // SUPER_ADMIN is platform-level, USER (candidate track) applies to jobs from any company
-    if (this.role !== 'SUPER_ADMIN' && this.role !== 'USER' && !this.company) {
+    // SUPER_ADMIN and CANDIDATE don't need a company
+    // SUPER_ADMIN is platform-level, CANDIDATE (candidate track) applies to jobs from any company
+    if (this.role !== 'SUPER_ADMIN' && this.role !== 'CANDIDATE' && !this.company) {
         next(new Error('Company is required for this role'));
     }
     next();
