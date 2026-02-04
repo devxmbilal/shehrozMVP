@@ -2,7 +2,7 @@
 
 import { ReactNode, useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import AIChatWidget from '@/components/AIChatWidget';
 import { UserRole } from '@/types';
@@ -44,7 +44,7 @@ const allSidebarItems: SidebarItem[] = [
     { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
-const ROLE_HIERARCHY: UserRole[] = ['USER', 'HR', 'ADMIN', 'SUPER_ADMIN'];
+const ROLE_HIERARCHY: UserRole[] = ['CANDIDATE', 'HR', 'ADMIN', 'SUPER_ADMIN'];
 
 const hasMinRole = (userRole: UserRole | undefined, minRole: UserRole): boolean => {
     if (!userRole) return false;
@@ -55,12 +55,13 @@ const roleLabels: Record<UserRole, string> = {
     SUPER_ADMIN: 'Super Admin',
     ADMIN: 'Admin',
     HR: 'HR Manager',
-    USER: 'User',
+    CANDIDATE: 'Candidate',
 };
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-    const { user, logout } = useAuth();
+    const { user, loading: authLoading, logout } = useAuth();
     const pathname = usePathname();
+    const router = useRouter();
     const [theme, setTheme] = useState<'light' | 'dark'>('dark');
 
     // Load theme from localStorage
@@ -71,6 +72,13 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             document.documentElement.setAttribute('data-theme', savedTheme);
         }
     }, []);
+
+    // Redirect to login if not authenticated after loading
+    useEffect(() => {
+        if (!authLoading && !user) {
+            router.push('/login');
+        }
+    }, [authLoading, user, router]);
 
     const toggleTheme = () => {
         const newTheme = theme === 'light' ? 'dark' : 'light';
@@ -85,6 +93,20 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             return hasMinRole(user?.role, item.minRole);
         });
     }, [user?.role]);
+
+    // Show loading while checking auth
+    if (authLoading) {
+        return (
+            <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--background)' }}>
+                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+            </div>
+        );
+    }
+
+    // Don't render if no user (redirect will happen)
+    if (!user) {
+        return null;
+    }
 
     return (
         <div className={`min-h-screen flex transition-colors duration-300`}>
@@ -150,7 +172,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                             <p className="font-bold text-sm truncate">{user?.name}</p>
                             <p className="text-[10px] opacity-60 truncate flex items-center gap-1 font-bold uppercase tracking-tighter">
                                 {user?.role === 'SUPER_ADMIN' && <Shield className="w-3 h-3 text-yellow-500" />}
-                                {roleLabels[user?.role || 'USER']}
+                                {roleLabels[user?.role || 'CANDIDATE']}
                             </p>
                         </div>
                     </div>
