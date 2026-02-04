@@ -5,8 +5,14 @@ const MODEL = "meta/meta-llama-3-8b-instruct";
 
 // Get Replicate client (lazy initialization to ensure env is loaded)
 function getReplicateClient(): Replicate {
-    const token = process.env.REPLICATE_API_TOKEN;
-    console.log('🔑 Replicate Token (first 10 chars):', token ? token.substring(0, 10) + '...' : 'NOT SET');
+    const rawToken = process.env.REPLICATE_API_TOKEN;
+    const token = rawToken ? rawToken.trim() : null;
+
+    console.log('🔑 Replicate Auth Check:');
+    console.log('   - Raw token length:', rawToken ? rawToken.length : 0);
+    console.log('   - Trimmed token length:', token ? token.length : 0);
+    console.log('   - Token prefix:', token ? token.substring(0, 5) + '...' : 'NONE');
+
     if (!token) {
         throw new Error('REPLICATE_API_TOKEN not configured');
     }
