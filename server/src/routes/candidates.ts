@@ -431,11 +431,29 @@ router.post('/analyze-direct', upload.single('file'), async (req: AuthRequest, r
 
 // Helper function to extract name from CV text
 async function extractNameFromCV(cvText: string, filename?: string): Promise<string> {
+    // PRIORITY 1: Try to extract name from filename first (most reliable)
+    if (filename) {
+        const nameFromFile = extractNameFromFilename(filename);
+        if (nameFromFile && nameFromFile.split(' ').length <= 4) {
+            console.log(`📁 Using name from filename: ${nameFromFile}`);
+            return nameFromFile;
+        }
+    }
+
+    // PRIORITY 2: Scan CV text for name
     // Common CV section headers to skip
     const skipHeaders = [
         'contact', 'profile', 'resume', 'cv', 'curriculum vitae',
         'skills', 'experience', 'education', 'summary', 'objective',
         'about me', 'professional', 'personal', 'information', 'details'
+    ];
+
+    // Words that indicate a sentence/description rather than a name
+    const sentenceWords = [
+        'seeking', 'looking', 'graduate', 'student', 'professional',
+        'experienced', 'motivated', 'passionate', 'skilled', 'dedicated',
+        'years', 'position', 'role', 'job', 'career', 'opportunity',
+        'with', 'and', 'the', 'for', 'to', 'in', 'of', 'a', 'an'
     ];
 
     const lines = cvText.trim().split('\n').filter(l => l.trim());
@@ -458,16 +476,18 @@ async function extractNameFromCV(cvText: string, filename?: string): Promise<str
         // Skip if it's a URL
         if (line.includes('www.') || line.includes('http') || line.includes('linkedin')) continue;
 
-        // If it's a reasonable length (2-50 chars), likely contains name
-        if (line.length >= 2 && line.length < 50 && /^[A-Za-z\s.']+$/.test(line)) {
+        // Skip if it contains common sentence/description words
+        const hasSentenceWords = sentenceWords.some(word => lowerLine.includes(word));
+        if (hasSentenceWords) continue;
+
+        // Name should be 2-4 words only, not a sentence
+        const wordCount = line.split(/\s+/).length;
+        if (wordCount > 4) continue;
+
+        // If it's a reasonable length (2-40 chars) and only letters/spaces, likely a name
+        if (line.length >= 2 && line.length < 40 && /^[A-Za-z\s.']+$/.test(line)) {
             return line;
         }
-    }
-
-    // Fallback: Try to extract name from filename if provided
-    if (filename) {
-        const nameFromFile = extractNameFromFilename(filename);
-        if (nameFromFile) return nameFromFile;
     }
 
     return 'Candidate';
