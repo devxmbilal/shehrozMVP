@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { AuthRequest, authMiddleware, userOnly } from '../middleware/auth';
+import { AuthRequest, authMiddleware, candidateOnly } from '../middleware/auth';
 import { User, Job, Candidate, Interview, Company } from '../models';
 
 const router = Router();
@@ -23,13 +23,13 @@ router.post('/register', async (req, res: Response): Promise<void> => {
         // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Create user with role USER (candidate track)
+        // Create user with role CANDIDATE (candidate track)
         const user = await User.create({
             name,
             email,
             password: hashedPassword,
             phone,
-            role: 'USER',
+            role: 'CANDIDATE',
         });
 
         // Generate token
@@ -59,7 +59,7 @@ router.post('/login', async (req, res: Response): Promise<void> => {
     try {
         const { email, password } = req.body;
 
-        const user = await User.findOne({ email, role: 'USER' });
+        const user = await User.findOne({ email, role: 'CANDIDATE' });
 
         if (!user) {
             res.status(401).json({ error: 'Invalid email or password' });
@@ -108,7 +108,7 @@ router.post('/login', async (req, res: Response): Promise<void> => {
 // ==================== PROTECTED ROUTES (Candidate Auth) ====================
 
 // GET /api/candidate/profile - Get candidate profile
-router.get('/profile', authMiddleware, userOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/profile', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const user = await User.findById(req.user!._id)
             .select('-password')
@@ -121,7 +121,7 @@ router.get('/profile', authMiddleware, userOnly, async (req: AuthRequest, res: R
 });
 
 // PUT /api/candidate/profile - Update candidate profile
-router.put('/profile', authMiddleware, userOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+router.put('/profile', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const { name, phone, linkedinUrl, resumeUrl } = req.body;
 
@@ -198,7 +198,7 @@ router.get('/jobs/:id', async (req, res: Response): Promise<void> => {
 });
 
 // POST /api/candidate/jobs/:id/apply - Apply for a job
-router.post('/jobs/:id/apply', authMiddleware, userOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/jobs/:id/apply', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const { resumeUrl, coverLetter } = req.body;
         const jobId = req.params.id;
@@ -259,7 +259,7 @@ router.post('/jobs/:id/apply', authMiddleware, userOnly, async (req: AuthRequest
 });
 
 // GET /api/candidate/applications - Get my applications
-router.get('/applications', authMiddleware, userOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/applications', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const applications = await Candidate.find({ email: req.user!.email })
             .populate('job', 'title description')
@@ -273,7 +273,7 @@ router.get('/applications', authMiddleware, userOnly, async (req: AuthRequest, r
 });
 
 // GET /api/candidate/applications/:id - Get application details
-router.get('/applications/:id', authMiddleware, userOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/applications/:id', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const application = await Candidate.findOne({
             _id: req.params.id,
@@ -300,7 +300,7 @@ router.get('/applications/:id', authMiddleware, userOnly, async (req: AuthReques
 });
 
 // GET /api/candidate/interviews - Get my interviews
-router.get('/interviews', authMiddleware, userOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/interviews', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         // First get all my candidate records
         const myCandidateRecords = await Candidate.find({ email: req.user!.email });
@@ -322,7 +322,7 @@ router.get('/interviews', authMiddleware, userOnly, async (req: AuthRequest, res
 });
 
 // GET /api/candidate/assessments - Get pending assessments
-router.get('/assessments', authMiddleware, userOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/assessments', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         // Import Assessment model
         const Assessment = require('../models').Assessment;
@@ -350,7 +350,7 @@ router.get('/assessments', authMiddleware, userOnly, async (req: AuthRequest, re
 });
 
 // GET /api/candidate/assessments/:id - Get assessment details for taking test
-router.get('/assessments/:id', authMiddleware, userOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/assessments/:id', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const Assessment = require('../models').Assessment;
 
@@ -420,7 +420,7 @@ router.get('/assessments/:id', authMiddleware, userOnly, async (req: AuthRequest
 });
 
 // POST /api/candidate/assessments/:id/round1/submit - Submit Round 1 answers
-router.post('/assessments/:id/round1/submit', authMiddleware, userOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/assessments/:id/round1/submit', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const Assessment = require('../models').Assessment;
         const AssessmentConfig = require('../models').AssessmentConfig;
@@ -489,7 +489,7 @@ router.post('/assessments/:id/round1/submit', authMiddleware, userOnly, async (r
 });
 
 // POST /api/candidate/assessments/:id/round2/submit - Submit Round 2 answers
-router.post('/assessments/:id/round2/submit', authMiddleware, userOnly, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/assessments/:id/round2/submit', authMiddleware, candidateOnly, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const Assessment = require('../models').Assessment;
         const AssessmentConfig = require('../models').AssessmentConfig;
