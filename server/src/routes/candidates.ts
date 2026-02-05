@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import mongoose from 'mongoose';
 import { body, validationResult, param } from 'express-validator';
 import multer from 'multer';
-import { Candidate, Job } from '../models';
+import { Candidate, Job, Company, UsageEvent } from '../models';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 import { analyzeCV } from '../services/gemini/cvAnalyzer';
 import { generateInterviewQuestions } from '../services/gemini/questionGenerator';
@@ -26,6 +26,92 @@ const upload = multer({
 });
 
 router.use(authMiddleware);
+
+const getMonthRange = (date = new Date()) => {
+    const start = new Date(date.getFullYear(), date.getMonth(), 1);
+    const end = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+    return { start, end };
+};
+
+const ensureApplicationLimit = async (req: AuthRequest, res: Response): Promise<boolean> => {
+    try {
+        const companyId = req.user?.company;
+        if (!companyId) return true;
+
+        const company = await Company.findById(companyId);
+        if (!company) {
+            res.status(404).json({ error: 'Company not found' });
+            return false;
+        }
+
+        if (company.maxCandidatesPerMonth === -1) return true;
+
+        const { start, end } = getMonthRange();
+        const applicationCount = await Candidate.countDocuments({
+            company: companyId,
+            createdAt: { $gte: start, $lt: end },
+        });
+
+        if (applicationCount >= company.maxCandidatesPerMonth) {
+            res.status(403).json({
+                error: 'Candidate application limit reached for your plan',
+                limit: company.maxCandidatesPerMonth,
+                used: applicationCount,
+            });
+            return false;
+        }
+
+        return true;
+    } catch (error) {
+        console.error('Application limit check error:', error);
+        res.status(500).json({ error: 'Failed to validate plan limits' });
+        return false;
+    }
+};
+
+const ensureAnalysisLimit = async (req: AuthRequest, res: Response): Promise<boolean> => {
+    try {
+        const companyId = req.user?.company;
+        if (!companyId) return true;
+
+        const company = await Company.findById(companyId);
+        if (!company) {
+            res.status(404).json({ error: 'Company not found' });
+            return false;
+        }
+
+        if (company.maxCandidatesPerMonth === -1) return true;
+
+        const { start, end } = getMonthRange();
+        const [analyzedCount, directAnalysisCount] = await Promise.all([
+            Candidate.countDocuments({
+                company: companyId,
+                'aiAnalysis.analyzedAt': { $gte: start, $lt: end },
+            }),
+            UsageEvent.countDocuments({
+                company: companyId,
+                type: 'CV_ANALYSIS',
+                createdAt: { $gte: start, $lt: end },
+            }),
+        ]);
+        const totalAnalyses = analyzedCount + directAnalysisCount;
+
+        if (totalAnalyses >= company.maxCandidatesPerMonth) {
+            res.status(403).json({
+                error: 'CV analysis limit reached for your plan',
+                limit: company.maxCandidatesPerMonth,
+                used: totalAnalyses,
+            });
+            return false;
+        }
+
+        return true;
+    } catch (error) {
+        console.error('CV analysis limit check error:', error);
+        res.status(500).json({ error: 'Failed to validate plan limits' });
+        return false;
+    }
+};
 
 // Get candidates (with filtering)
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
@@ -261,6 +347,15 @@ router.post('/:id/analyze', param('id').isMongoId(), async (req: AuthRequest, re
             return;
         }
 
+        const { start, end } = getMonthRange();
+        const analyzedAt = candidate.aiAnalysis?.analyzedAt;
+        const alreadyAnalyzedThisMonth = analyzedAt ? analyzedAt >= start && analyzedAt < end : false;
+
+        if (!alreadyAnalyzedThisMonth) {
+            const canAnalyze = await ensureAnalysisLimit(req, res);
+            if (!canAnalyze) return;
+        }
+
         // Try real AI analysis, fallback to Smart Mock
         try {
             const analysis = await analyzeCV(candidate.cvText, job.description);
@@ -303,7 +398,8 @@ router.post('/:id/analyze', param('id').isMongoId(), async (req: AuthRequest, re
                 skillsGap: hasReact && hasNode ? 'Strong technical stack alignment.' : 'Some skill development may be needed.',
                 achievements: ['Professional work history', 'Technical project experience'],
                 softSkills: 'Communication skills evident from CV structure.',
-                education: 'Educational background appears relevant.'
+                education: 'Educational background appears relevant.',
+                analyzedAt: new Date(),
             };
             candidate.redFlags = hasExperience ? [] : ['Experience claims need verification'];
             candidate.suggestedQuestions = {
@@ -312,6 +408,13 @@ router.post('/:id/analyze', param('id').isMongoId(), async (req: AuthRequest, re
                 leadership: ['Have you mentored junior team members?'],
                 functional: ['Walk me through your typical workday.']
             };
+        }
+
+        // Ensure analyzedAt is set for usage tracking
+        if (!candidate.aiAnalysis) {
+            candidate.aiAnalysis = { analyzedAt: new Date() };
+        } else if (!candidate.aiAnalysis.analyzedAt) {
+            candidate.aiAnalysis.analyzedAt = new Date();
         }
 
         candidate.stage = 'SCREENING';
@@ -421,6 +524,19 @@ router.post('/analyze-direct', upload.single('file'), async (req: AuthRequest, r
             stage: 'SOURCING',
             createdAt: new Date()
         };
+
+        // Track usage for direct analysis
+        try {
+            if (req.user?.company) {
+                await UsageEvent.create({
+                    company: req.user.company,
+                    type: 'CV_ANALYSIS',
+                    source: 'direct',
+                });
+            }
+        } catch (usageError) {
+            console.error('Failed to record direct analysis usage:', usageError);
+        }
 
         res.json({ candidate, message: 'Direct analysis complete' });
     } catch (error) {

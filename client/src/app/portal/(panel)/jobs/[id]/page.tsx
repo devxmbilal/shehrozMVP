@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Building2, MapPin, Clock, Briefcase, Check, Send, X, Upload, FileText, User, Mail, Phone, Sparkles, CheckCircle } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 interface Job {
     _id: string;
@@ -90,12 +91,16 @@ export default function JobDetailsPage() {
             // Check file type
             const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
             if (!allowedTypes.includes(file.type)) {
-                setError('Please upload a PDF, DOC, or DOCX file');
+                const msg = 'Please upload a PDF, DOC, or DOCX file';
+                setError(msg);
+                toast.error(msg);
                 return;
             }
             // Check file size (max 10MB)
             if (file.size > 10 * 1024 * 1024) {
-                setError('File size must be less than 10MB');
+                const msg = 'File size must be less than 10MB';
+                setError(msg);
+                toast.error(msg);
                 return;
             }
             setCvFile(file);
@@ -108,15 +113,21 @@ export default function JobDetailsPage() {
 
         // Validation
         if (!formData.name.trim()) {
-            setError('Please enter your full name');
+            const msg = 'Please enter your full name';
+            setError(msg);
+            toast.error(msg);
             return;
         }
         if (!formData.email.trim() || !formData.email.includes('@')) {
-            setError('Please enter a valid email address');
+            const msg = 'Please enter a valid email address';
+            setError(msg);
+            toast.error(msg);
             return;
         }
         if (!cvFile) {
-            setError('Please upload your CV/Resume');
+            const msg = 'Please upload your CV/Resume';
+            setError(msg);
+            toast.error(msg);
             return;
         }
 
@@ -150,7 +161,9 @@ export default function JobDetailsPage() {
             setApplied(true);
             setShowApplyModal(false);
         } catch (err: any) {
-            setError(err.message);
+            const msg = err.message || 'Failed to submit application';
+            setError(msg);
+            toast.error(msg);
         } finally {
             setApplying(false);
         }

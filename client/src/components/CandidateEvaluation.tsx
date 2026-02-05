@@ -1,4 +1,4 @@
-import React, { useRef, useState, useMemo } from 'react';
+import React, { useRef, useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import {
@@ -24,7 +24,7 @@ import {
     Square,
     X
 } from 'lucide-react';
-import { candidatesApi, interviewsApi, assessmentApi } from '@/lib/api';
+import { candidatesApi, interviewsApi, assessmentApi, companyApi } from '@/lib/api';
 import { Job, Candidate } from '@/types';
 import ComparisonChart from '@/components/ComparisonChart';
 import CandidateAnalysisDisplay from './CandidateAnalysisDisplay';
@@ -72,12 +72,30 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [selectedCandidates, setSelectedCandidates] = useState<string[]>([]);
     const [bulkActionLoading, setBulkActionLoading] = useState(false);
+    const [usagePreview, setUsagePreview] = useState<any | null>(null);
+    const [usageLoading, setUsageLoading] = useState(false);
 
     // Derive title and description from job or props
     const jobTitle = job?.title || propJobTitle || '';
     const jobDescription = job?.description || propJobDescription || '';
     const jobId = job?._id || null;
     const hasJobData = Boolean(jobDescription);
+
+    useEffect(() => {
+        if (jobId) return;
+        const fetchUsage = async () => {
+            setUsageLoading(true);
+            try {
+                const res = await companyApi.usage();
+                setUsagePreview(res.data);
+            } catch (error) {
+                setUsagePreview(null);
+            } finally {
+                setUsageLoading(false);
+            }
+        };
+        fetchUsage();
+    }, [jobId]);
 
     // Stage filter tabs
     const stageTabs = [
@@ -194,13 +212,15 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
             }
 
         } catch (err: any) {
+            const errorMessage = err.response?.data?.error || 'Processing failed';
             setLocalCandidates(prev => prev.map(c =>
                 c.localId === cand.localId ? {
                     ...c,
                     status: 'error',
-                    error: err.response?.data?.error || 'Processing failed'
+                    error: errorMessage
                 } : c
             ));
+            toast.error(errorMessage);
         }
     };
 
@@ -373,6 +393,8 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
     const pendingCount = localCandidates.filter(c => c.status === 'pending').length;
     const processingCount = localCandidates.filter(c => ['uploading', 'parsing', 'evaluating'].includes(c.status)).length;
 
+    const formatLimit = (limit: number) => (limit === -1 ? 'Unlimited' : limit?.toString?.() || '0');
+
     return (
         <div className="space-y-8 animate-fadeIn">
             {/* Header Section */}
@@ -395,6 +417,32 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
                     )}
                 </p>
             </div>
+
+            {/* Usage Preview (Direct Analysis) */}
+            {!jobId && (
+                <div className="p-5 rounded-2xl border border-slate-500/10 bg-slate-500/[0.03]">
+                    <div className="flex items-center justify-between flex-wrap gap-3">
+                        <div>
+                            <p className="text-[10px] font-black uppercase tracking-widest opacity-40">Direct Analysis Usage Preview</p>
+                            <p className="text-sm font-bold mt-2 opacity-80">
+                                Each direct analysis consumes 1 monthly CV analysis.
+                            </p>
+                        </div>
+                        {usageLoading ? (
+                            <span className="text-[10px] font-bold opacity-40">Loading usage…</span>
+                        ) : usagePreview ? (
+                            <div className="text-right">
+                                <p className="text-xs font-bold opacity-60">Remaining This Month</p>
+                                <p className="text-lg font-black">
+                                    {formatLimit(usagePreview.remaining?.cvAnalysesThisMonth)} / {formatLimit(usagePreview.limits?.maxCandidatesPerMonth)}
+                                </p>
+                            </div>
+                        ) : (
+                            <span className="text-[10px] font-bold opacity-40">Usage unavailable</span>
+                        )}
+                    </div>
+                </div>
+            )}
 
             {/* Stage Filter Tabs */}
             {serverCandidates.length > 0 && (
