@@ -208,7 +208,7 @@ router.post(
             // Extract name from CV if not provided
             let candidateName = name;
             if (!candidateName && cvText) {
-                candidateName = await extractNameFromCV(cvText);
+                candidateName = await extractNameFromCV(cvText, req.file.originalname);
                 console.log(`👤 Extracted name from CV: ${candidateName}`);
             }
 
@@ -430,17 +430,71 @@ router.post('/analyze-direct', upload.single('file'), async (req: AuthRequest, r
 });
 
 // Helper function to extract name from CV text
-async function extractNameFromCV(cvText: string): Promise<string> {
-    // Simple heuristic: first line or first few words often contain the name
+async function extractNameFromCV(cvText: string, filename?: string): Promise<string> {
+    // Common CV section headers to skip
+    const skipHeaders = [
+        'contact', 'profile', 'resume', 'cv', 'curriculum vitae',
+        'skills', 'experience', 'education', 'summary', 'objective',
+        'about me', 'professional', 'personal', 'information', 'details'
+    ];
+
     const lines = cvText.trim().split('\n').filter(l => l.trim());
-    if (lines.length > 0) {
-        const firstLine = lines[0].trim();
-        // If it's a short line (likely a name), use it
-        if (firstLine.length < 50 && !firstLine.toLowerCase().includes('resume') && !firstLine.toLowerCase().includes('cv')) {
-            return firstLine;
+
+    // Look through first 10 lines to find a name
+    for (let i = 0; i < Math.min(10, lines.length); i++) {
+        const line = lines[i].trim();
+        const lowerLine = line.toLowerCase();
+
+        // Skip if it's a common header
+        const isHeader = skipHeaders.some(header => lowerLine === header || lowerLine.startsWith(header + ':'));
+        if (isHeader) continue;
+
+        // Skip if it looks like a phone number
+        if (/^\+?\d{10,}$/.test(line.replace(/[\s\-()]/g, ''))) continue;
+
+        // Skip if it looks like an email
+        if (line.includes('@')) continue;
+
+        // Skip if it's a URL
+        if (line.includes('www.') || line.includes('http') || line.includes('linkedin')) continue;
+
+        // If it's a reasonable length (2-50 chars), likely contains name
+        if (line.length >= 2 && line.length < 50 && /^[A-Za-z\s.']+$/.test(line)) {
+            return line;
         }
     }
+
+    // Fallback: Try to extract name from filename if provided
+    if (filename) {
+        const nameFromFile = extractNameFromFilename(filename);
+        if (nameFromFile) return nameFromFile;
+    }
+
     return 'Candidate';
+}
+
+// Extract name from filename like "Arslan Ejaz.pdf" or "arslan_ejaz_cv.pdf"
+function extractNameFromFilename(filename: string): string | null {
+    // Remove extension
+    let name = filename.replace(/\.(pdf|docx?|txt)$/i, '');
+
+    // Remove common suffixes
+    name = name.replace(/[-_]?(cv|resume|curriculum|vitae)[-_]?/gi, '');
+
+    // Replace underscores and hyphens with spaces
+    name = name.replace(/[-_]/g, ' ');
+
+    // Clean up
+    name = name.trim();
+
+    // Capitalize words
+    if (name && name.length >= 2) {
+        return name.split(' ')
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+            .join(' ');
+    }
+
+    return null;
 }
 
 // Helper function to extract email from CV text
