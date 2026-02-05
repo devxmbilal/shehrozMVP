@@ -1,5 +1,6 @@
 'use client';
 
+import SuperAdminLayout from '../(panel)/layout';
 import { useState, useEffect } from 'react';
 import { Settings, Shield, Save, Check, Loader2, Edit2, X, Plus, Trash2 } from 'lucide-react';
 import { API_URL } from '@/lib/api';
@@ -22,7 +23,7 @@ interface SystemConfig {
     subscriptionPlans: SubscriptionPlan[];
 }
 
-export default function SuperAdminSettingsPage() {
+function SuperAdminSettingsPage() {
     const [saved, setSaved] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -481,5 +482,13 @@ export default function SuperAdminSettingsPage() {
                 </div>
             </div>
         </div>
+    );
+}
+
+export default function SettingsPageWrapper() {
+    return (
+        <SuperAdminLayout>
+            <SuperAdminSettingsPage />
+        </SuperAdminLayout>
     );
 }
