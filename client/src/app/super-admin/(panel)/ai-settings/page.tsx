@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Bot, Save, Check, Loader2, Eye, EyeOff, ArrowUp, ArrowDown, Zap, RefreshCw } from 'lucide-react';
+import { API_URL } from '@/lib/api';
 
 interface AIProvider {
     provider: 'gemini' | 'openai';
@@ -26,7 +27,7 @@ export default function AISettingsPage() {
     const fetchConfig = async () => {
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/system-config`, {
+            const res = await fetch(`${API_URL}/super-admin/system-config`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
@@ -45,7 +46,7 @@ export default function AISettingsPage() {
         setSaving(true);
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/system-config`, {
+            const res = await fetch(`${API_URL}/super-admin/system-config`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
@@ -103,7 +104,7 @@ export default function AISettingsPage() {
         setFetchingModels(prev => ({ ...prev, [provider]: true }));
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/ai/models`, {
+            const res = await fetch(`${API_URL}/super-admin/ai/models`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

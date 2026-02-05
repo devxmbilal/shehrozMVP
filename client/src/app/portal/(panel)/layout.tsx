@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { Briefcase, LayoutDashboard, FileText, Video, Search, User, LogOut, Menu, Moon, Sun } from 'lucide-react';
+import { Toaster } from 'react-hot-toast';
 
 interface User {
     _id: string;
@@ -174,6 +175,23 @@ export default function CandidatePortalLayout({ children }: { children: React.Re
                     {children}
                 </div>
             </main>
+
+            <Toaster
+                position="top-right"
+                toastOptions={{
+                    duration: 4000,
+                    style: {
+                        background: 'var(--surface)',
+                        color: 'var(--text)',
+                        border: '1px solid var(--surface-border)',
+                        borderRadius: '12px',
+                        fontSize: '14px',
+                        fontWeight: '600',
+                    },
+                    success: { iconTheme: { primary: '#10b981', secondary: 'white' } },
+                    error: { iconTheme: { primary: '#ef4444', secondary: 'white' } },
+                }}
+            />
         </div>
     );
 }

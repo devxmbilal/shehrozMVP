@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { publicApi, candidatesApi } from '@/lib/api';
+import { publicApi } from '@/lib/api';
 import { Job } from '@/types';
+import toast, { Toaster } from 'react-hot-toast';
 
 export default function PublicApplyPage() {
     const { id } = useParams();
@@ -14,6 +15,7 @@ export default function PublicApplyPage() {
     const [formData, setFormData] = useState({ name: '', email: '', phone: '' });
     const [file, setFile] = useState<File | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         const fetchJob = async () => {
@@ -34,6 +36,7 @@ export default function PublicApplyPage() {
         if (!file || !id) return;
 
         setSubmitting(true);
+        setError(null);
         try {
             const data = new FormData();
             data.append('cv', file);
@@ -48,14 +51,20 @@ export default function PublicApplyPage() {
             });
 
             const result = await res.json();
-            if (result.candidateId) {
-                setSuccess(result.candidateId);
+            if (!res.ok) {
+                throw new Error(result.error || 'Failed to submit application');
+            }
+            const candidateId = result?.data?.candidateId || result?.candidateId;
+            if (candidateId) {
+                setSuccess(candidateId);
             } else {
                 setSuccess('true');
             }
-        } catch (error) {
+        } catch (error: any) {
+            const message = error?.message || 'Something went wrong. Please try again.';
             console.error('Application failed:', error);
-            alert('Something went wrong. Please try again.');
+            setError(message);
+            toast.error(message);
         } finally {
             setSubmitting(false);
         }
@@ -68,6 +77,22 @@ export default function PublicApplyPage() {
     if (success) {
         return (
             <div className="flex items-center justify-center min-h-screen bg-slate-900 p-4">
+                <Toaster
+                    position="top-right"
+                    toastOptions={{
+                        duration: 4000,
+                        style: {
+                            background: '#0f172a',
+                            color: '#e2e8f0',
+                            border: '1px solid rgba(148,163,184,0.2)',
+                            borderRadius: '12px',
+                            fontSize: '14px',
+                            fontWeight: '600',
+                        },
+                        error: { iconTheme: { primary: '#ef4444', secondary: 'white' } },
+                        success: { iconTheme: { primary: '#10b981', secondary: 'white' } },
+                    }}
+                />
                 <div className="card max-w-lg w-full text-center py-12 animate-fadeIn">
                     <div className="text-6xl mb-6">🎉</div>
                     <h1 className="text-3xl font-bold text-white mb-4">Application Submitted!</h1>
@@ -98,6 +123,22 @@ export default function PublicApplyPage() {
 
     return (
         <div className="min-h-screen bg-slate-950 py-12 px-4 sm:px-6 lg:px-8">
+            <Toaster
+                position="top-right"
+                toastOptions={{
+                    duration: 4000,
+                    style: {
+                        background: '#0f172a',
+                        color: '#e2e8f0',
+                        border: '1px solid rgba(148,163,184,0.2)',
+                        borderRadius: '12px',
+                        fontSize: '14px',
+                        fontWeight: '600',
+                    },
+                    error: { iconTheme: { primary: '#ef4444', secondary: 'white' } },
+                    success: { iconTheme: { primary: '#10b981', secondary: 'white' } },
+                }}
+            />
             <div className="max-w-2xl mx-auto">
                 {/* Branding */}
                 <div className="text-center mb-10">
@@ -115,6 +156,11 @@ export default function PublicApplyPage() {
                 <div className="card bg-slate-900/50 backdrop-blur-xl border-slate-800 shadow-2xl overflow-hidden">
                     <div className="p-8">
                         <form onSubmit={handleApply} className="space-y-6">
+                            {error && (
+                                <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm font-semibold">
+                                    {error}
+                                </div>
+                            )}
                             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                                 <div>
                                     <label className="input-label mb-2 block">Full Name</label>
