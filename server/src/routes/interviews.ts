@@ -1,8 +1,9 @@
 import { Router, Response } from 'express';
 import { body, validationResult, param } from 'express-validator';
-import { Interview, Candidate, Job } from '../models';
+import { Interview, Candidate, Job, Company } from '../models';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 import { generateInterviewQuestions } from '../services/gemini/questionGenerator';
+import { sendScheduledInterviewInvitation } from '../services/emailService';
 
 const router = Router();
 router.use(authMiddleware);
@@ -58,6 +59,8 @@ router.post(
     [
         body('candidateId').isMongoId(),
         body('scheduledAt').optional().isISO8601(),
+        body('interviewDate').optional().isString(),
+        body('interviewTime').optional().isString(),
     ],
     async (req: AuthRequest, res: Response): Promise<void> => {
         try {
@@ -118,6 +121,27 @@ router.post(
             // Update candidate stage
             candidate.stage = 'MANUAL_INTERVIEW';
             await candidate.save();
+
+            // Send scheduled interview email if date/time provided
+            if (req.body.interviewDate && req.body.interviewTime) {
+                try {
+                    const company = await Company.findById(req.user?.company);
+
+                    await sendScheduledInterviewInvitation({
+                        candidateName: candidate.name,
+                        candidateEmail: candidate.email,
+                        jobTitle: job.title,
+                        companyName: company?.name || 'Our Company',
+                        interviewDate: req.body.interviewDate,
+                        interviewTime: req.body.interviewTime,
+                        interviewerName: req.user?.name
+                    });
+                    console.log('✅ Scheduled interview email sent');
+                } catch (emailErr) {
+                    console.error('Failed to send scheduled interview email:', emailErr);
+                    // Don't fail request if email fails
+                }
+            }
 
             res.status(201).json({ interview });
         } catch (error) {

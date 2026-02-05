@@ -1,0 +1,280 @@
+@import "tailwindcss";
+
+:root {
+  --primary: #3B82F6;
+  --primary-glow: rgba(59, 130, 246, 0.5);
+  --background: #0F172A;
+  --surface: rgba(30, 41, 59, 0.7);
+  --surface-light: rgba(51, 65, 85, 0.5);
+  --surface-hover: rgba(51, 65, 85, 0.8);
+  --surface-border: rgba(255, 255, 255, 0.1);
+  --input-bg: #1E293B;
+  --text: #F8FAFC;
+  --text-muted: #94A3B8;
+  --text-secondary: #94A3B8;
+  --card-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  --sidebar: #1E293B;
+}
+
+[data-theme='light'] {
+  --background: #F1F5F9;
+  --surface: rgba(255, 255, 255, 0.9);
+  --surface-light: rgba(248, 250, 252, 0.6);
+  --surface-hover: rgba(248, 250, 252, 1);
+  --surface-border: rgba(15, 23, 42, 0.1);
+  --input-bg: #FFFFFF;
+  --text: #0F172A;
+  --text-muted: #64748B;
+  --text-secondary: #64748B;
+  --card-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.05);
+  --sidebar: #FFFFFF;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--background);
+  color: var(--text);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--text-muted);
+  border-radius: 4px;
+  opacity: 0.3;
+}
+
+/* Glass effect */
+.glass {
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--surface-border);
+}
+
+/* Gradient text */
+.gradient-text {
+  background: linear-gradient(135deg, #3B82F6 0%, #8B5CF6 50%, #EC4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Button styles */
+.btn {
+  @apply px-4 py-2 rounded-xl font-medium transition-all duration-300 flex items-center gap-2 active:scale-95;
+}
+
+.btn-primary {
+  @apply bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/25;
+}
+
+.btn-secondary {
+  background: var(--surface-hover);
+  border: 1px solid var(--surface-border);
+  color: var(--text);
+}
+
+.btn-secondary:hover {
+  filter: brightness(1.1);
+}
+
+.btn-danger {
+  @apply bg-red-600 hover:bg-red-700 text-white;
+}
+
+.btn-ghost {
+  @apply bg-transparent text-slate-500 hover:bg-slate-500/10 hover:text-blue-500;
+}
+
+/* Card styles */
+.card {
+  background: var(--surface);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--card-shadow);
+  @apply rounded-2xl p-6 transition-all duration-300;
+}
+
+/* Input styles */
+.input {
+  background: var(--input-bg);
+  border: 1px solid var(--surface-border);
+  color: var(--text);
+  @apply w-full px-4 py-3 rounded-xl placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all;
+}
+
+.input-label {
+  color: var(--text-muted);
+  @apply block text-sm font-semibold mb-2 uppercase tracking-wider;
+}
+
+/* Badge styles */
+.badge {
+  @apply px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider;
+}
+
+.badge-success {
+  @apply bg-green-500/10 text-green-500 border border-green-500/20;
+}
+
+.badge-warning {
+  @apply bg-yellow-500/10 text-yellow-500 border border-yellow-500/20;
+}
+
+.badge-danger {
+  @apply bg-red-500/10 text-red-500 border border-red-500/20;
+}
+
+.badge-info {
+  @apply bg-blue-500/10 text-blue-500 border border-blue-500/20;
+}
+
+/* Animation */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-scaleIn {
+  animation: scaleIn 0.3s ease-out;
+}
+
+@keyframes pulse-glow {
+
+  0%,
+  100% {
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+  }
+
+  50% {
+    box-shadow: 0 0 40px rgba(59, 130, 246, 0.5);
+  }
+}
+
+.pulse-glow {
+  animation: pulse-glow 2s infinite;
+}
+
+/* Custom Scrollbar Utility */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.4);
+}
+
+/* Print Styles */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  aside,
+  .sidebar,
+  nav {
+    display: none !important;
+  }
+
+  .card {
+    background: white !important;
+    border: 1px solid #ddd !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+  }
+
+  main {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 20px !important;
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: black !important;
+  }
+
+  .text-white,
+  .text-slate-300,
+  .text-slate-400 {
+    color: #333 !important;
+  }
+
+  .bg-slate-700,
+  .bg-slate-800 {
+    background: #f5f5f5 !important;
+  }
+
+  table {
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    border: 1px solid #ddd;
+    padding: 8px;
+  }
+
+  .badge {
+    border: 1px solid currentColor;
+    background: transparent !important;
+  }
+
+  /* Ensure charts print correctly */
+  canvas {
+    max-width: 100% !important;
+  }
+}

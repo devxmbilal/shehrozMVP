@@ -142,7 +142,7 @@ export const interviewsApi = {
     list: (params?: { status?: string; candidateId?: string }) =>
         api.get('/interviews', { params }),
     get: (id: string) => api.get(`/interviews/${id}`),
-    create: (data: { candidateId: string; scheduledAt?: string }) =>
+    create: (data: { candidateId: string; scheduledAt?: string; interviewDate?: string; interviewTime?: string }) =>
         api.post('/interviews', data),
     generateQuestions: (id: string) => api.post(`/interviews/${id}/generate-questions`),
     updateScores: (id: string, data: { questions: any[]; notes?: string; overallScore?: number }) =>
