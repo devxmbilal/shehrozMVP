@@ -66,11 +66,11 @@ const seedDemoData = async () => {
             isActive: true
         });
 
-        const user = await User.create({
-            email: 'user@demo.com',
+        const candidateUser = await User.create({
+            email: 'candidate@demo.com',
             password,
             name: 'Michael Brown',
-            role: 'USER',
+            role: 'CANDIDATE',
             company: company._id,
             createdBy: admin._id,
             isActive: true
@@ -299,7 +299,7 @@ const seedDemoData = async () => {
         console.log('Super Admin: superadmin@demo.com / demo123');
         console.log('Admin:       admin@demo.com / demo123');
         console.log('HR Manager:  hr@demo.com / demo123');
-        console.log('User:        user@demo.com / demo123');
+        console.log('Candidate:   candidate@demo.com / demo123');
         console.log('\n📊 Created:');
         console.log(`- 1 Company: ${company.name}`);
         console.log(`- 4 Users (one of each role)`);

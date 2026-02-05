@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { assessmentApi, jobsApi } from '@/lib/api';
+import { assessmentApi, jobsApi, candidatesApi } from '@/lib/api';
 import { Job } from '@/types';
 import {
     ClipboardCheck, Users, Trophy, Settings,
     ChevronRight, CheckCircle, XCircle, Clock,
-    AlertCircle, Star, Target
+    AlertCircle, Star, Target, MessageSquare
 } from 'lucide-react';
 
 interface AssessmentStats {
@@ -87,6 +87,25 @@ export default function AssessmentsPage() {
             fetchData();
         } catch (error) {
             console.error('Decision failed:', error);
+        }
+    };
+
+    const handleMoveToManualInterview = async (candidateId: string) => {
+        try {
+            await candidatesApi.updateStage(candidateId, 'MANUAL_INTERVIEW');
+            fetchData();
+        } catch (error) {
+            console.error('Move to manual interview failed:', error);
+        }
+    };
+
+    const handleRejectCandidate = async (candidateId: string) => {
+        if (!confirm('Are you sure you want to reject this candidate?')) return;
+        try {
+            await candidatesApi.updateStage(candidateId, 'REJECTED');
+            fetchData();
+        } catch (error) {
+            console.error('Reject failed:', error);
         }
     };
 
@@ -293,8 +312,18 @@ export default function AssessmentsPage() {
                                             </span>
                                         </td>
                                         <td className="p-4 text-right">
-                                            {assessment.status === 'COMPLETED' && assessment.finalDecision === 'PENDING' && (
-                                                <div className="flex gap-2 justify-end">
+                                            <div className="flex gap-2 justify-end">
+                                                {/* Manual Interview button - always available */}
+                                                <button
+                                                    onClick={() => handleMoveToManualInterview(assessment.candidate._id)}
+                                                    className="p-2 rounded-lg bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 transition-all"
+                                                    title="Move to Manual Interview"
+                                                >
+                                                    <MessageSquare className="w-4 h-4" />
+                                                </button>
+
+                                                {/* Hire button - only for completed assessments with pending decision */}
+                                                {assessment.status === 'COMPLETED' && assessment.finalDecision === 'PENDING' && (
                                                     <button
                                                         onClick={() => handleFinalDecision(assessment._id, 'HIRED')}
                                                         className="p-2 rounded-lg bg-green-500/10 text-green-600 hover:bg-green-500/20 transition-all"
@@ -302,17 +331,21 @@ export default function AssessmentsPage() {
                                                     >
                                                         <CheckCircle className="w-4 h-4" />
                                                     </button>
-                                                    <button
-                                                        onClick={() => handleFinalDecision(assessment._id, 'REJECTED')}
-                                                        className="p-2 rounded-lg bg-red-500/10 text-red-600 hover:bg-red-500/20 transition-all"
-                                                        title="Reject"
-                                                    >
-                                                        <XCircle className="w-4 h-4" />
-                                                    </button>
-                                                </div>
-                                            )}
+                                                )}
+
+                                                {/* Reject button - always available */}
+                                                <button
+                                                    onClick={() => handleRejectCandidate(assessment.candidate._id)}
+                                                    className="p-2 rounded-lg bg-red-500/10 text-red-600 hover:bg-red-500/20 transition-all"
+                                                    title="Reject Candidate"
+                                                >
+                                                    <XCircle className="w-4 h-4" />
+                                                </button>
+                                            </div>
+
+                                            {/* Show final decision badge if already decided */}
                                             {assessment.finalDecision !== 'PENDING' && (
-                                                <span className={`text-[9px] font-black px-2 py-1 rounded ${assessment.finalDecision === 'HIRED' ? 'bg-green-500/20 text-green-600' : 'bg-red-500/20 text-red-600'}`}>
+                                                <span className={`text-[9px] font-black px-2 py-1 rounded mt-2 inline-block ${assessment.finalDecision === 'HIRED' ? 'bg-green-500/20 text-green-600' : 'bg-red-500/20 text-red-600'}`}>
                                                     {assessment.finalDecision}
                                                 </span>
                                             )}
