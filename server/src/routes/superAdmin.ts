@@ -263,7 +263,7 @@ router.delete('/users/:id', param('id').isMongoId(), async (req: AuthRequest, re
 });
 
 // ============= COMPANIES =============
-// List all companies
+// List all companies with stats
 router.get('/companies', async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const { search, status, plan, page = '1', limit = '20' } = req.query;
@@ -288,7 +288,32 @@ router.get('/companies', async (req: AuthRequest, res: Response): Promise<void> 
             Company.countDocuments(filter)
         ]);
 
-        res.json({ companies, total, page: parseInt(page as string), pages: Math.ceil(total / parseInt(limit as string)) });
+        // Calculate stats for each company
+        const companiesWithStats = await Promise.all(
+            companies.map(async (company) => {
+                const companyId = company._id;
+
+                // Get all jobs for this company
+                const jobIds = await Job.find({ company: companyId }).distinct('_id');
+
+                const [recruiters, jobs, candidates] = await Promise.all([
+                    User.countDocuments({ company: companyId }),
+                    Job.countDocuments({ company: companyId }),
+                    Candidate.countDocuments({ job: { $in: jobIds } })
+                ]);
+
+                return {
+                    ...company.toObject(),
+                    stats: {
+                        recruiters,
+                        jobs,
+                        candidates
+                    }
+                };
+            })
+        );
+
+        res.json({ companies: companiesWithStats, total, page: parseInt(page as string), pages: Math.ceil(total / parseInt(limit as string)) });
     } catch (error) {
         console.error('List companies error:', error);
         res.status(500).json({ error: 'Failed to fetch companies' });
