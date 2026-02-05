@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
-import { reportsApi, jobsApi } from '@/lib/api';
+import { reportsApi, jobsApi, companyApi } from '@/lib/api';
 import { Job } from '@/types';
 import { Briefcase, Users, Search, MessageSquare } from 'lucide-react';
 
@@ -13,21 +13,33 @@ interface DashboardStats {
     interviews: { scheduled: number; completed: number };
 }
 
+interface CompanyUsage {
+    plan: { key: string; name: string };
+    limits: { maxJobs: number; maxRecruiters: number; maxCandidatesPerMonth: number };
+    usage: { jobs: number; cvAnalysesThisMonth: number };
+    remaining: { jobs: number; cvAnalysesThisMonth: number };
+    subscriptionEndDate: string;
+    isActive: boolean;
+}
+
 export default function DashboardPage() {
     const { user } = useAuth();
     const [stats, setStats] = useState<DashboardStats | null>(null);
     const [recentJobs, setRecentJobs] = useState<Job[]>([]);
+    const [usage, setUsage] = useState<CompanyUsage | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [statsRes, jobsRes] = await Promise.all([
+                const [statsRes, jobsRes, usageRes] = await Promise.all([
                     reportsApi.summary(),
                     jobsApi.list({ status: 'ACTIVE' }),
+                    companyApi.usage(),
                 ]);
                 setStats(statsRes.data.summary);
                 setRecentJobs(jobsRes.data.jobs.slice(0, 5));
+                setUsage(usageRes.data);
             } catch (error) {
                 console.error('Failed to fetch dashboard data:', error);
             } finally {
@@ -82,6 +94,13 @@ export default function DashboardPage() {
         );
     }
 
+    const formatLimit = (limit: number) => (limit === -1 ? 'Unlimited' : limit.toString());
+    const calcPercent = (used: number, limit: number) => {
+        if (limit === -1) return 100;
+        if (limit <= 0) return 0;
+        return Math.min(100, Math.round((used / limit) * 100));
+    };
+
     return (
         <div className="animate-fadeIn">
             {/* Header */}
@@ -91,6 +110,46 @@ export default function DashboardPage() {
                 </h1>
                 <p className="text-slate-400 mt-1">Here's what's happening with your recruitment today.</p>
             </div>
+
+            {/* Plan & Limits */}
+            {usage && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div className="card">
+                        <p className="text-xs uppercase tracking-widest text-slate-500">Plan</p>
+                        <p className="text-2xl font-bold text-white mt-2">{usage.plan?.name || usage.plan?.key}</p>
+                        <p className="text-xs text-slate-500 mt-1">
+                            Expires {usage.subscriptionEndDate ? new Date(usage.subscriptionEndDate).toLocaleDateString() : 'N/A'}
+                        </p>
+                        <span className={`inline-block mt-3 text-[10px] font-bold uppercase px-2 py-1 rounded ${usage.isActive ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>
+                            {usage.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                    </div>
+
+                    <div className="card">
+                        <p className="text-xs uppercase tracking-widest text-slate-500">Job Limit</p>
+                        <p className="text-2xl font-bold text-white mt-2">{usage.usage.jobs} / {formatLimit(usage.limits.maxJobs)}</p>
+                        <div className="h-2 bg-slate-700 rounded-full overflow-hidden mt-3">
+                            <div
+                                className="h-full bg-blue-500"
+                                style={{ width: `${calcPercent(usage.usage.jobs, usage.limits.maxJobs)}%` }}
+                            />
+                        </div>
+                        <p className="text-xs text-slate-500 mt-2">Remaining: {formatLimit(usage.remaining.jobs)}</p>
+                    </div>
+
+                    <div className="card">
+                        <p className="text-xs uppercase tracking-widest text-slate-500">CV Analyses (This Month)</p>
+                        <p className="text-2xl font-bold text-white mt-2">{usage.usage.cvAnalysesThisMonth} / {formatLimit(usage.limits.maxCandidatesPerMonth)}</p>
+                        <div className="h-2 bg-slate-700 rounded-full overflow-hidden mt-3">
+                            <div
+                                className="h-full bg-purple-500"
+                                style={{ width: `${calcPercent(usage.usage.cvAnalysesThisMonth, usage.limits.maxCandidatesPerMonth)}%` }}
+                            />
+                        </div>
+                        <p className="text-xs text-slate-500 mt-2">Remaining: {formatLimit(usage.remaining.cvAnalysesThisMonth)}</p>
+                    </div>
+                </div>
+            )}
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { body, validationResult, param, query } from 'express-validator';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx';
 import multer from 'multer';
-import { Job } from '../models';
+import { Job, Company } from '../models';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 import { generateJobDescription, structureJD } from '../services/gemini/jdGenerator';
 import { parseDocument } from '../services/parser';
@@ -17,6 +17,37 @@ const router = Router();
 
 // Apply auth middleware to all routes
 router.use(authMiddleware);
+
+const ensureJobLimit = async (req: AuthRequest, res: Response): Promise<boolean> => {
+    try {
+        const companyId = req.user?.company;
+        if (!companyId) return true;
+
+        const company = await Company.findById(companyId);
+        if (!company) {
+            res.status(404).json({ error: 'Company not found' });
+            return false;
+        }
+
+        if (company.maxJobs === -1) return true;
+
+        const currentJobs = await Job.countDocuments({ company: companyId });
+        if (currentJobs >= company.maxJobs) {
+            res.status(403).json({
+                error: 'Job limit reached for your plan',
+                limit: company.maxJobs,
+                used: currentJobs,
+            });
+            return false;
+        }
+
+        return true;
+    } catch (error) {
+        console.error('Job limit check error:', error);
+        res.status(500).json({ error: 'Failed to validate plan limits' });
+        return false;
+    }
+};
 
 // Get all jobs for company
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
@@ -173,6 +204,9 @@ router.post(
                 return;
             }
 
+            const canCreate = await ensureJobLimit(req, res);
+            if (!canCreate) return;
+
             const job = new Job({
                 ...req.body,
                 company: req.user?.company,
@@ -220,6 +254,9 @@ router.post(
                 res.status(400).json({ errors: errors.array() });
                 return;
             }
+
+            const canCreate = await ensureJobLimit(req, res);
+            if (!canCreate) return;
 
             const { role, industry, seniority, orgType, orgStructure, orgSize, usageType, employmentType, location } = req.body;
 
@@ -315,6 +352,9 @@ router.post(
     upload.single('file'),
     async (req: AuthRequest, res: Response): Promise<void> => {
         try {
+            const canCreate = await ensureJobLimit(req, res);
+            if (!canCreate) return;
+
             if (!req.file) {
                 res.status(400).json({ error: 'No file uploaded' });
                 return;

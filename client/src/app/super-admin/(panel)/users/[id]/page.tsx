@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, User, Save, Loader2, Check, Shield, Building2, Mail } from 'lucide-react';
+import { API_URL } from '@/lib/api';
 
 interface UserData {
     _id: string;
@@ -41,7 +42,7 @@ export default function UserEditPage() {
     const fetchUser = async () => {
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/users/${params.id}`, {
+            const res = await fetch(`${API_URL}/super-admin/users/${params.id}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
@@ -65,7 +66,7 @@ export default function UserEditPage() {
     const fetchCompanies = async () => {
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/companies?limit=100`, {
+            const res = await fetch(`${API_URL}/super-admin/companies?limit=100`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
@@ -85,7 +86,7 @@ export default function UserEditPage() {
 
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/users/${params.id}`, {
+            const res = await fetch(`${API_URL}/super-admin/users/${params.id}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
