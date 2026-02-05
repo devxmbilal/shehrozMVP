@@ -270,16 +270,19 @@ router.post(
             // Parse CV with fallback
             let cvText = '';
             try {
+                console.log(`📄 Parsing CV: ${req.file.originalname}, size: ${req.file.size} bytes, type: ${req.file.mimetype}`);
                 cvText = await parseDocument(req.file.buffer, req.file.mimetype);
+                console.log(`✅ CV parsed, text length: ${cvText.length} chars`);
             } catch (parseError) {
-                console.error('CV parsing failed:', parseError);
+                console.error('❌ CV parsing failed:', parseError);
                 // Use filename as fallback text so candidate can still be created
                 cvText = `[CV content could not be extracted from: ${req.file.originalname}]`;
             }
 
             // Ensure cvText is not empty
-            if (!cvText || cvText.trim().length === 0) {
-                cvText = `[CV uploaded: ${req.file.originalname}]`;
+            if (!cvText || cvText.trim().length === 0 || cvText.length < 50) {
+                console.warn(`⚠️ CV text too short or empty (${cvText.length} chars). This might be an image-based PDF.`);
+                cvText = `[CV uploaded: ${req.file.originalname}] - Note: Text extraction failed, PDF may be image-based`;
             }
 
             // Extract email from CV if not provided
@@ -636,25 +639,72 @@ function extractNameFromFilename(filename: string): string | null {
 
 // Helper function to extract email from CV text
 function extractEmailFromCV(cvText: string): string | null {
-    // Email regex pattern
-    const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-    const matches = cvText.match(emailRegex);
-
-    if (matches && matches.length > 0) {
-        // Filter out common non-personal emails
-        const filteredEmails = matches.filter(email => {
-            const lower = email.toLowerCase();
-            return !lower.includes('example.com') &&
-                !lower.includes('placeholder') &&
-                !lower.includes('email@') &&
-                !lower.includes('@email');
-        });
-
-        // Return the first valid email found
-        return filteredEmails[0] || matches[0];
+    if (!cvText || cvText.length === 0) {
+        console.log('❌ Email extraction: CV text is empty');
+        return null;
     }
 
-    return null;
+    // Clean text - normalize whitespace
+    const cleanText = cvText.replace(/\s+/g, ' ').replace(/\n/g, ' ');
+
+    // Multiple email regex patterns for better coverage
+    const patterns = [
+        // Standard email pattern
+        /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi,
+        // Email with spaces around @ (OCR issues)
+        /[a-zA-Z0-9._%+-]+\s*@\s*[a-zA-Z0-9.-]+\s*\.\s*[a-zA-Z]{2,}/gi,
+        // Email after "Email:" or "E-mail:" label
+        /(?:e-?mail|email|e mail)[:\s]+([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi
+    ];
+
+    const allMatches: string[] = [];
+
+    for (const pattern of patterns) {
+        const matches = cleanText.match(pattern);
+        if (matches) {
+            allMatches.push(...matches);
+        }
+    }
+
+    console.log(`📧 Email extraction found ${allMatches.length} raw matches:`, allMatches.slice(0, 3));
+
+    if (allMatches.length === 0) {
+        console.log('❌ No email found in CV text. First 500 chars:', cvText.substring(0, 500));
+        return null;
+    }
+
+    // Clean and normalize emails
+    const cleanedEmails = allMatches.map(email => {
+        return email
+            .replace(/\s+/g, '') // Remove spaces
+            .replace(/^(e-?mail|email|e mail)[:\s]+/i, '') // Remove "Email:" prefix
+            .toLowerCase()
+            .trim();
+    });
+
+    // Filter out common non-personal/invalid emails
+    const filteredEmails = cleanedEmails.filter(email => {
+        const lower = email.toLowerCase();
+        return email.includes('@') &&
+            email.includes('.') &&
+            !lower.includes('example.com') &&
+            !lower.includes('placeholder') &&
+            !lower.includes('email@') &&
+            !lower.includes('@email') &&
+            !lower.includes('youremail') &&
+            !lower.includes('sample') &&
+            !lower.includes('test@') &&
+            !lower.includes('@test') &&
+            email.length > 5;
+    });
+
+    // Remove duplicates
+    const uniqueEmails = [...new Set(filteredEmails)];
+
+    console.log(`✅ Email extraction filtered to ${uniqueEmails.length} valid emails:`, uniqueEmails.slice(0, 3));
+
+    // Return the first valid email found
+    return uniqueEmails[0] || null;
 }
 
 // Update candidate stage
