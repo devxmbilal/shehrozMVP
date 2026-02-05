@@ -24,6 +24,17 @@ interface Company {
     };
 }
 
+interface PlanConfig {
+    name: string;
+    key: string;
+    price?: number;
+    maxJobs: number;
+    maxRecruiters: number;
+    maxCandidatesPerMonth: number;
+    durationDays: number;
+    isActive?: boolean;
+}
+
 export default function CompanyEditPage() {
     const params = useParams();
     const router = useRouter();
@@ -32,10 +43,12 @@ export default function CompanyEditPage() {
     const [saved, setSaved] = useState(false);
     const [company, setCompany] = useState<Company | null>(null);
     const [error, setError] = useState('');
+    const [planConfigs, setPlanConfigs] = useState<PlanConfig[]>([]);
 
     useEffect(() => {
         if (params.id) {
             fetchCompany();
+            fetchPlanConfigs();
         }
     }, [params.id]);
 
@@ -60,6 +73,22 @@ export default function CompanyEditPage() {
             setError(err.message || 'Failed to load company');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const fetchPlanConfigs = async () => {
+        try {
+            const token = localStorage.getItem('superAdminToken');
+            const res = await fetch(`${API_URL}/super-admin/system-config`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                setPlanConfigs(data.config?.subscriptionPlans || []);
+            }
+        } catch (err) {
+            console.error('Failed to fetch plan configs:', err);
         }
     };
 
@@ -110,6 +139,27 @@ export default function CompanyEditPage() {
     const updateField = (field: keyof Company, value: any) => {
         if (!company) return;
         setCompany({ ...company, [field]: value });
+    };
+
+    const handlePlanChange = (planKey: string) => {
+        if (!company) return;
+        const plan = planConfigs.find(p => p.key === planKey);
+        if (!plan) {
+            setCompany({ ...company, subscriptionPlan: planKey });
+            return;
+        }
+
+        const newEndDate = new Date();
+        newEndDate.setDate(newEndDate.getDate() + (plan.durationDays || 0));
+
+        setCompany({
+            ...company,
+            subscriptionPlan: planKey,
+            maxJobs: plan.maxJobs,
+            maxRecruiters: plan.maxRecruiters,
+            maxCandidatesPerMonth: plan.maxCandidatesPerMonth,
+            subscriptionEndDate: newEndDate.toISOString(),
+        });
     };
 
     if (loading) {
@@ -258,13 +308,25 @@ export default function CompanyEditPage() {
                             <label className="input-label text-[9px] tracking-[0.3em] opacity-40">Plan</label>
                             <select
                                 value={company.subscriptionPlan}
-                                onChange={(e) => updateField('subscriptionPlan', e.target.value)}
+                                onChange={(e) => handlePlanChange(e.target.value)}
                                 className="input"
                             >
-                                <option value="FREE_TRIAL">Free Trial</option>
-                                <option value="STARTER">Starter</option>
-                                <option value="PRO">Pro</option>
-                                <option value="ENTERPRISE">Enterprise</option>
+                                {planConfigs.length > 0 ? (
+                                    planConfigs
+                                        .filter(p => p.isActive !== false)
+                                        .map(plan => (
+                                            <option key={plan.key} value={plan.key}>
+                                                {plan.name}{plan.price !== undefined ? ` - $${plan.price}/month` : ''}
+                                            </option>
+                                        ))
+                                ) : (
+                                    <>
+                                        <option value="FREE_TRIAL">Free Trial</option>
+                                        <option value="STARTER">Starter</option>
+                                        <option value="PRO">Pro</option>
+                                        <option value="ENTERPRISE">Enterprise</option>
+                                    </>
+                                )}
                             </select>
                         </div>
                         <div>

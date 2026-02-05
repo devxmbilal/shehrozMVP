@@ -172,6 +172,7 @@ export const companyApi = {
         api.post('/company/logo', formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
         }),
+    usage: () => api.get('/company/usage'),
 };
 
 // Users API

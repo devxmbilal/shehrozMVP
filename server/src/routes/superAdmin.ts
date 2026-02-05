@@ -1,7 +1,7 @@
 
 import { Router, Response } from 'express';
 import { body, param, query, validationResult } from 'express-validator';
-import { User, Company, Job, Candidate, Interview } from '../models';
+import { User, Company, Job, Candidate, Interview, SystemConfig, PLAN_LIMITS } from '../models';
 import { authMiddleware, AuthRequest, requireRole } from '../middleware/auth';
 
 const router = Router();
@@ -328,6 +328,36 @@ router.put('/companies/:id', param('id').isMongoId(), async (req: AuthRequest, r
     try {
         const { name, email, phone, subscriptionPlan, subscriptionType, subscriptionEndDate, maxJobs, maxRecruiters, maxCandidatesPerMonth, isActive } = req.body;
 
+        const existingCompany = await Company.findById(req.params.id);
+        if (!existingCompany) {
+            res.status(404).json({ error: 'Company not found' });
+            return;
+        }
+
+        const planChanged = subscriptionPlan !== undefined && subscriptionPlan !== existingCompany.subscriptionPlan;
+        let planLimits: { maxJobs: number; maxRecruiters: number; maxCandidatesPerMonth: number; durationDays?: number } | null = null;
+
+        if (planChanged) {
+            const config = await SystemConfig.findOne({ key: 'main' });
+            const planConfig = config?.subscriptionPlans?.find((p: any) => p.key === subscriptionPlan);
+            if (planConfig) {
+                planLimits = {
+                    maxJobs: planConfig.maxJobs,
+                    maxRecruiters: planConfig.maxRecruiters,
+                    maxCandidatesPerMonth: planConfig.maxCandidatesPerMonth,
+                    durationDays: planConfig.durationDays,
+                };
+            } else if (subscriptionPlan && PLAN_LIMITS[subscriptionPlan as keyof typeof PLAN_LIMITS]) {
+                const fallback = PLAN_LIMITS[subscriptionPlan as keyof typeof PLAN_LIMITS];
+                planLimits = {
+                    maxJobs: fallback.maxJobs,
+                    maxRecruiters: fallback.maxRecruiters,
+                    maxCandidatesPerMonth: fallback.maxCandidatesPerMonth,
+                    durationDays: fallback.durationDays,
+                };
+            }
+        }
+
         const updateData: any = {};
         if (name !== undefined) updateData.name = name;
         if (email !== undefined) updateData.email = email;
@@ -335,9 +365,19 @@ router.put('/companies/:id', param('id').isMongoId(), async (req: AuthRequest, r
         if (subscriptionPlan !== undefined) updateData.subscriptionPlan = subscriptionPlan;
         if (subscriptionType !== undefined) updateData.subscriptionType = subscriptionType;
         if (subscriptionEndDate !== undefined) updateData.subscriptionEndDate = subscriptionEndDate;
-        if (maxJobs !== undefined) updateData.maxJobs = maxJobs;
-        if (maxRecruiters !== undefined) updateData.maxRecruiters = maxRecruiters;
-        if (maxCandidatesPerMonth !== undefined) updateData.maxCandidatesPerMonth = maxCandidatesPerMonth;
+        if (planLimits) {
+            updateData.maxJobs = planLimits.maxJobs;
+            updateData.maxRecruiters = planLimits.maxRecruiters;
+            updateData.maxCandidatesPerMonth = planLimits.maxCandidatesPerMonth;
+
+            if (subscriptionEndDate === undefined && planLimits.durationDays) {
+                updateData.subscriptionEndDate = new Date(Date.now() + planLimits.durationDays * 24 * 60 * 60 * 1000);
+            }
+        } else {
+            if (maxJobs !== undefined) updateData.maxJobs = maxJobs;
+            if (maxRecruiters !== undefined) updateData.maxRecruiters = maxRecruiters;
+            if (maxCandidatesPerMonth !== undefined) updateData.maxCandidatesPerMonth = maxCandidatesPerMonth;
+        }
         if (isActive !== undefined) updateData.isActive = isActive;
 
         const company = await Company.findByIdAndUpdate(
@@ -391,12 +431,26 @@ router.post('/companies',
                 return;
             }
 
+            const planKey = subscriptionPlan || 'FREE_TRIAL';
+            const config = await SystemConfig.findOne({ key: 'main' });
+            const planConfig = config?.subscriptionPlans?.find((p: any) => p.key === planKey);
+            const fallbackLimits = PLAN_LIMITS[planKey as keyof typeof PLAN_LIMITS] || PLAN_LIMITS.FREE_TRIAL;
+
+            const maxJobs = planConfig?.maxJobs ?? fallbackLimits.maxJobs;
+            const maxRecruiters = planConfig?.maxRecruiters ?? fallbackLimits.maxRecruiters;
+            const maxCandidatesPerMonth = planConfig?.maxCandidatesPerMonth ?? fallbackLimits.maxCandidatesPerMonth;
+            const durationDays = planConfig?.durationDays ?? fallbackLimits.durationDays;
+
             // Create company
             const company = new Company({
                 name: companyName,
                 email: companyEmail,
                 phone: companyPhone,
-                subscriptionPlan: subscriptionPlan || 'FREE_TRIAL',
+                subscriptionPlan: planKey,
+                subscriptionEndDate: new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000),
+                maxJobs,
+                maxRecruiters,
+                maxCandidatesPerMonth,
                 isActive: true
             });
             await company.save();

@@ -8,6 +8,7 @@ export { default as ActivityLog } from './ActivityLog';
 export { default as SystemConfig } from './SystemConfig';
 export { default as EmailConfig } from './EmailConfig';
 export { default as ProcessedEmail } from './ProcessedEmail';
+export { default as UsageEvent } from './UsageEvent';
 export { Assessment } from './Assessment';
 export { AssessmentConfig } from './AssessmentConfig';
 
@@ -23,6 +24,7 @@ export type { IActivityLog } from './ActivityLog';
 export type { ISystemConfig, ISubscriptionPlanConfig } from './SystemConfig';
 export type { IEmailConfig } from './EmailConfig';
 export type { IProcessedEmail, ProcessingStatus, IExtractedCandidate } from './ProcessedEmail';
+export type { IUsageEvent } from './UsageEvent';
 export type { IAssessment, IMCQ, IRoundResult } from './Assessment';
 export type { IAssessmentConfig } from './AssessmentConfig';
 
