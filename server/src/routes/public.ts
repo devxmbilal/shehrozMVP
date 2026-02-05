@@ -1,6 +1,6 @@
 import { Router, Response, Request } from 'express';
 import { param, body } from 'express-validator';
-import { Job, Candidate } from '../models';
+import { Job, Candidate, Company, UsageEvent } from '../models';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
@@ -36,6 +36,71 @@ const upload = multer({
         }
     }
 });
+
+const getMonthRange = (date = new Date()) => {
+    const start = new Date(date.getFullYear(), date.getMonth(), 1);
+    const end = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+    return { start, end };
+};
+
+const ensureApplicationLimit = async (companyId: string, res: Response): Promise<boolean> => {
+    try {
+        const company = await Company.findById(companyId);
+        if (!company) {
+            res.status(404).json({ error: 'Company not found' });
+            return false;
+        }
+
+        if (company.maxCandidatesPerMonth === -1) return true;
+
+        const { start, end } = getMonthRange();
+        const applicationCount = await Candidate.countDocuments({
+            company: companyId,
+            createdAt: { $gte: start, $lt: end },
+        });
+
+        if (applicationCount >= company.maxCandidatesPerMonth) {
+            res.status(403).json({
+                error: 'Candidate application limit reached for this plan',
+                limit: company.maxCandidatesPerMonth,
+                used: applicationCount,
+            });
+            return false;
+        }
+
+        return true;
+    } catch (error) {
+        console.error('Public application limit check error:', error);
+        res.status(500).json({ error: 'Failed to validate plan limits' });
+        return false;
+    }
+};
+
+const canRunCvAnalysis = async (companyId: string): Promise<boolean> => {
+    try {
+        const company = await Company.findById(companyId);
+        if (!company) return false;
+        if (company.maxCandidatesPerMonth === -1) return true;
+
+        const { start, end } = getMonthRange();
+        const [analyzedCount, directAnalysisCount] = await Promise.all([
+            Candidate.countDocuments({
+                company: companyId,
+                'aiAnalysis.analyzedAt': { $gte: start, $lt: end },
+            }),
+            UsageEvent.countDocuments({
+                company: companyId,
+                type: 'CV_ANALYSIS',
+                createdAt: { $gte: start, $lt: end },
+            }),
+        ]);
+
+        return (analyzedCount + directAnalysisCount) < company.maxCandidatesPerMonth;
+    } catch (error) {
+        console.error('Public CV analysis limit check error:', error);
+        return false;
+    }
+};
 
 // Public JD view - no auth required
 router.get('/jobs/:id', param('id').isMongoId(), async (req: Request, res: Response): Promise<void> => {
@@ -122,6 +187,11 @@ router.post('/jobs/:id/apply', [
             return;
         }
 
+        // Enforce monthly application limit
+        const companyId = (job.company as any)?._id?.toString?.() || job.company.toString();
+        const canApply = await ensureApplicationLimit(companyId, res);
+        if (!canApply) return;
+
         // Create candidate
         const cvFilePath = file.path;
         const cvUrl = `/uploads/cvs/${file.filename}`;
@@ -146,73 +216,88 @@ router.post('/jobs/:id/apply', [
 
         await candidate.save();
 
+        // Update company candidate count
+        await Company.findByIdAndUpdate(companyId, {
+            $inc: { currentMonthCandidates: 1 },
+        });
+
         // Generate application ID
         const applicationId = `SA-${new Date().getFullYear()}-${candidate._id.toString().slice(-6).toUpperCase()}`;
 
-        // 🤖 AI Analysis (async, don't block response)
+        // 🤖 AI Analysis (async, don't block response) - respect plan limits
         console.log('🤖 Starting AI CV Analysis for:', candidate.name);
 
-        // Run AI analysis in background
-        (async () => {
-            try {
-                // Type assertion to access skills properly
-                const jobDoc = job as any;
-                const jobSkills = jobDoc.skills || jobDoc.requirements?.skills || [];
+        const shouldAnalyze = await canRunCvAnalysis(companyId);
 
-                const analysis = await analyzeCVAgainstJob(
-                    cvFilePath,
-                    job.title,
-                    job.description,
-                    jobSkills
-                );
-
-                // Update candidate with AI analysis
-                await Candidate.findByIdAndUpdate(candidate._id, {
-                    compatibilityScore: analysis.matchScore,
-                    executiveSummary: analysis.aiSummary,
-                    'aiAnalysis.matchScore': analysis.matchScore,
-                    'aiAnalysis.skillsMatched': analysis.skillsMatched,
-                    'aiAnalysis.skillsMissing': analysis.skillsMissing,
-                    'aiAnalysis.aiSummary': analysis.aiSummary,
-                    'aiAnalysis.strengths': analysis.strengths,
-                    'aiAnalysis.concerns': analysis.concerns,
-                    'aiAnalysis.recommendation': analysis.recommendation,
-                    'aiAnalysis.analyzedAt': new Date(),
-                    skills: analysis.skillsMatched,
-                    // Auto-advance if good match
-                    stage: analysis.matchScore >= 70 ? 'SCREENING' : 'SOURCING'
-                });
-
-                console.log(`✅ AI Analysis Complete: ${analysis.matchScore}% match for ${candidate.name}`);
-
-                // Trigger webhook
+        if (shouldAnalyze) {
+            // Run AI analysis in background
+            (async () => {
                 try {
-                    const { triggerWebhook } = await import('../utils/webhook');
-                    await triggerWebhook('NEW_APPLICATION', {
-                        candidateId: candidate._id,
-                        name: candidate.name,
-                        email: candidate.email,
-                        jobTitle: job.title,
-                        jobId: job._id,
-                        matchScore: analysis.matchScore,
-                        recommendation: analysis.recommendation,
-                        aiSummary: analysis.aiSummary
-                    });
-                } catch (webhookError) {
-                    console.error('Webhook error:', webhookError);
-                }
+                    // Type assertion to access skills properly
+                    const jobDoc = job as any;
+                    const jobSkills = jobDoc.skills || jobDoc.requirements?.skills || [];
 
-            } catch (aiError) {
-                console.error('AI Analysis Error:', aiError);
-                // Set fallback score
-                await Candidate.findByIdAndUpdate(candidate._id, {
-                    compatibilityScore: 50,
-                    executiveSummary: 'AI analysis pending - manual review required',
-                    'aiAnalysis.recommendation': 'FAIR',
-                    'aiAnalysis.analyzedAt': new Date()
-                });
-            }
-        })();
+                    const analysis = await analyzeCVAgainstJob(
+                        cvFilePath,
+                        job.title,
+                        job.description,
+                        jobSkills
+                    );
+
+                    // Update candidate with AI analysis
+                    await Candidate.findByIdAndUpdate(candidate._id, {
+                        compatibilityScore: analysis.matchScore,
+                        executiveSummary: analysis.aiSummary,
+                        'aiAnalysis.matchScore': analysis.matchScore,
+                        'aiAnalysis.skillsMatched': analysis.skillsMatched,
+                        'aiAnalysis.skillsMissing': analysis.skillsMissing,
+                        'aiAnalysis.aiSummary': analysis.aiSummary,
+                        'aiAnalysis.strengths': analysis.strengths,
+                        'aiAnalysis.concerns': analysis.concerns,
+                        'aiAnalysis.recommendation': analysis.recommendation,
+                        'aiAnalysis.analyzedAt': new Date(),
+                        skills: analysis.skillsMatched,
+                        // Auto-advance if good match
+                        stage: analysis.matchScore >= 70 ? 'SCREENING' : 'SOURCING'
+                    });
+
+                    console.log(`✅ AI Analysis Complete: ${analysis.matchScore}% match for ${candidate.name}`);
+
+                    // Trigger webhook
+                    try {
+                        const { triggerWebhook } = await import('../utils/webhook');
+                        await triggerWebhook('NEW_APPLICATION', {
+                            candidateId: candidate._id,
+                            name: candidate.name,
+                            email: candidate.email,
+                            jobTitle: job.title,
+                            jobId: job._id,
+                            matchScore: analysis.matchScore,
+                            recommendation: analysis.recommendation,
+                            aiSummary: analysis.aiSummary
+                        });
+                    } catch (webhookError) {
+                        console.error('Webhook error:', webhookError);
+                    }
+
+                } catch (aiError) {
+                    console.error('AI Analysis Error:', aiError);
+                    // Set fallback score
+                    await Candidate.findByIdAndUpdate(candidate._id, {
+                        compatibilityScore: 50,
+                        executiveSummary: 'AI analysis pending - manual review required',
+                        'aiAnalysis.recommendation': 'FAIR',
+                        'aiAnalysis.analyzedAt': new Date()
+                    });
+                }
+            })();
+        } else {
+            // Plan limit reached - skip AI analysis
+            await Candidate.findByIdAndUpdate(candidate._id, {
+                executiveSummary: 'AI analysis skipped: monthly plan limit reached',
+                'aiAnalysis.recommendation': 'FAIR'
+            });
+        }
 
         // Immediate response to user
         res.status(201).json({

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { TrendingUp, Building2, Users, Briefcase, FileText, Calendar } from 'lucide-react';
+import { API_URL } from '@/lib/api';
 
 interface Analytics {
     thisMonth: {
@@ -23,7 +24,7 @@ export default function AnalyticsPage() {
         const fetchAnalytics = async () => {
             try {
                 const token = localStorage.getItem('superAdminToken');
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/analytics`, {
+                const res = await fetch(`${API_URL}/super-admin/analytics`, {
                     headers: { Authorization: `Bearer ${token}` },
                 });
 

@@ -6,6 +6,45 @@ import { User, Job, Candidate, Interview, Company } from '../models';
 
 const router = Router();
 
+const getMonthRange = (date = new Date()) => {
+    const start = new Date(date.getFullYear(), date.getMonth(), 1);
+    const end = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+    return { start, end };
+};
+
+const ensureApplicationLimit = async (companyId: string, res: Response): Promise<boolean> => {
+    try {
+        const company = await Company.findById(companyId);
+        if (!company) {
+            res.status(404).json({ error: 'Company not found' });
+            return false;
+        }
+
+        if (company.maxCandidatesPerMonth === -1) return true;
+
+        const { start, end } = getMonthRange();
+        const applicationCount = await Candidate.countDocuments({
+            company: companyId,
+            createdAt: { $gte: start, $lt: end },
+        });
+
+        if (applicationCount >= company.maxCandidatesPerMonth) {
+            res.status(403).json({
+                error: 'Candidate application limit reached for your plan',
+                limit: company.maxCandidatesPerMonth,
+                used: applicationCount,
+            });
+            return false;
+        }
+
+        return true;
+    } catch (error) {
+        console.error('Application limit check error:', error);
+        res.status(500).json({ error: 'Failed to validate plan limits' });
+        return false;
+    }
+};
+
 // ==================== PUBLIC ROUTES (No Auth) ====================
 
 // POST /api/candidate/register - Candidate self-registration
@@ -224,6 +263,10 @@ router.post('/jobs/:id/apply', authMiddleware, candidateOnly, async (req: AuthRe
             res.status(400).json({ error: 'You have already applied for this job' });
             return;
         }
+
+        // Enforce monthly application limit
+        const canApply = await ensureApplicationLimit(job.company.toString(), res);
+        if (!canApply) return;
 
         // Create candidate record (application)
         const candidate = await Candidate.create({

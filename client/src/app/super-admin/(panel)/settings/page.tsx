@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Settings, Shield, Save, Check, Loader2, Edit2, X, Plus, Trash2 } from 'lucide-react';
+import { API_URL } from '@/lib/api';
 
 interface SubscriptionPlan {
     name: string;
@@ -51,7 +52,7 @@ export default function SuperAdminSettingsPage() {
     const fetchConfig = async () => {
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/system-config`, {
+            const res = await fetch(`${API_URL}/super-admin/system-config`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
@@ -70,7 +71,7 @@ export default function SuperAdminSettingsPage() {
         setSaving(true);
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/system-config`, {
+            const res = await fetch(`${API_URL}/super-admin/system-config`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Users, Search, Building2, ChevronLeft, ChevronRight, Mail, Calendar, MoreHorizontal, Power, Trash2, Edit } from 'lucide-react';
+import { API_URL } from '@/lib/api';
 
 interface User {
     _id: string;
@@ -36,14 +37,27 @@ export default function AllUsersPage() {
             if (search) params.set('search', search);
             if (roleFilter) params.set('role', roleFilter);
 
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/users?${params}`, {
+            const res = await fetch(`${API_URL}/super-admin/users?${params}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
+
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.error || 'Failed to fetch users');
+            }
+
             const data = await res.json();
             setUsers(data.users || []);
-            setPagination(data.pagination || { page: 1, limit: 20, total: 0, pages: 0 });
+            setPagination(prev => ({
+                ...prev,
+                total: data.total || 0,
+                pages: data.pages || 0,
+                page: data.page || prev.page
+            }));
         } catch (error) {
             console.error('Failed to fetch users:', error);
+            setUsers([]);
+            setPagination(prev => ({ ...prev, total: 0, pages: 0 }));
         } finally {
             setLoading(false);
         }
@@ -63,7 +77,7 @@ export default function AllUsersPage() {
         setActionLoading(userId);
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/users/${userId}/toggle-status`, {
+            const res = await fetch(`${API_URL}/super-admin/users/${userId}/toggle-status`, {
                 method: 'PATCH',
                 headers: { Authorization: `Bearer ${token}` },
             });
@@ -83,7 +97,7 @@ export default function AllUsersPage() {
         setActionLoading(userId);
         try {
             const token = localStorage.getItem('superAdminToken');
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/super-admin/users/${userId}`, {
+            const res = await fetch(`${API_URL}/super-admin/users/${userId}`, {
                 method: 'DELETE',
                 headers: { Authorization: `Bearer ${token}` },
             });
