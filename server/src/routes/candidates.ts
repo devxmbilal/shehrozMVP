@@ -195,10 +195,27 @@ router.post(
                 cvText = `[CV uploaded: ${req.file.originalname}]`;
             }
 
+            // Extract email from CV if not provided
+            let candidateEmail = email;
+            if (!candidateEmail && cvText) {
+                const extractedEmail = extractEmailFromCV(cvText);
+                if (extractedEmail) {
+                    candidateEmail = extractedEmail;
+                    console.log(`📧 Extracted email from CV: ${extractedEmail}`);
+                }
+            }
+
+            // Extract name from CV if not provided
+            let candidateName = name;
+            if (!candidateName && cvText) {
+                candidateName = await extractNameFromCV(cvText);
+                console.log(`👤 Extracted name from CV: ${candidateName}`);
+            }
+
             // Create candidate
             const candidate = new Candidate({
-                name: name || 'Candidate',
-                email: email || `placeholder-${Date.now()}@example.com`,
+                name: candidateName || 'Candidate',
+                email: candidateEmail || `placeholder-${Date.now()}@example.com`,
                 phone: phone || '',
                 cvUrl: `uploads/${Date.now()}-${req.file.originalname}`,
                 cvText,
@@ -424,6 +441,29 @@ async function extractNameFromCV(cvText: string): Promise<string> {
         }
     }
     return 'Candidate';
+}
+
+// Helper function to extract email from CV text
+function extractEmailFromCV(cvText: string): string | null {
+    // Email regex pattern
+    const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+    const matches = cvText.match(emailRegex);
+
+    if (matches && matches.length > 0) {
+        // Filter out common non-personal emails
+        const filteredEmails = matches.filter(email => {
+            const lower = email.toLowerCase();
+            return !lower.includes('example.com') &&
+                !lower.includes('placeholder') &&
+                !lower.includes('email@') &&
+                !lower.includes('@email');
+        });
+
+        // Return the first valid email found
+        return filteredEmails[0] || matches[0];
+    }
+
+    return null;
 }
 
 // Update candidate stage

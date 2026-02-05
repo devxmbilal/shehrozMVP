@@ -104,6 +104,21 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
             return;
         }
 
+        // Check if candidate has a valid email (not placeholder)
+        const isPlaceholderEmail = !candidate.email ||
+            candidate.email.includes('placeholder') ||
+            candidate.email.includes('example.com') ||
+            !candidate.email.includes('@');
+
+        if (isPlaceholderEmail) {
+            res.status(400).json({
+                error: 'Candidate does not have a valid email address. Please update the candidate email before starting assessment.',
+                requiresEmail: true,
+                candidateId: candidate._id
+            });
+            return;
+        }
+
         // Check if assessment already exists
         let assessment = await Assessment.findOne({
             candidate: req.params.candidateId,
