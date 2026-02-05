@@ -1,3 +1,31 @@
+# Environment files
 client/.env.local
+server/.env
 
-sahros--ai-recruitment-system
+# Dependencies
+node_modules/
+.npm/
+
+# Build outputs
+client/.next/
+server/dist/
+
+# Large files & archives
+*.tar.gz
+*.zip
+*.pdf
+
+# Deployment temp
+deploy_temp/
+
+# Old project folders
+sahros--ai-recruitment-system/
+sahros---ai-recruitment-system/
+
+# Uploads
+server/uploads/cvs/*
+!server/uploads/cvs/.gitkeep
+
+# Logs
+*.log
+npm-debug.log*
