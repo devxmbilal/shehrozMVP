@@ -180,8 +180,20 @@ router.post(
                 return;
             }
 
-            // Parse CV
-            const cvText = await parseDocument(req.file.buffer, req.file.mimetype);
+            // Parse CV with fallback
+            let cvText = '';
+            try {
+                cvText = await parseDocument(req.file.buffer, req.file.mimetype);
+            } catch (parseError) {
+                console.error('CV parsing failed:', parseError);
+                // Use filename as fallback text so candidate can still be created
+                cvText = `[CV content could not be extracted from: ${req.file.originalname}]`;
+            }
+
+            // Ensure cvText is not empty
+            if (!cvText || cvText.trim().length === 0) {
+                cvText = `[CV uploaded: ${req.file.originalname}]`;
+            }
 
             // Create candidate
             const candidate = new Candidate({
@@ -209,9 +221,9 @@ router.post(
             );
 
             res.status(201).json({ candidate });
-        } catch (error) {
-            console.error('Upload CV error:', error);
-            res.status(500).json({ error: 'Failed to upload CV' });
+        } catch (error: any) {
+            console.error('Upload CV error:', error.message || error);
+            res.status(500).json({ error: error.message || 'Failed to upload CV' });
         }
     }
 );
@@ -320,8 +332,21 @@ router.post('/analyze-direct', upload.single('file'), async (req: AuthRequest, r
             return;
         }
 
-        // Parse the uploaded file
-        const cvText = await parseDocument(req.file.buffer, req.file.mimetype);
+        // Parse the uploaded file with fallback
+        let cvText = '';
+        try {
+            cvText = await parseDocument(req.file.buffer, req.file.mimetype);
+        } catch (parseError) {
+            console.error('CV parsing failed in analyze-direct:', parseError);
+            res.status(400).json({ error: 'Could not read CV file. Please try a different format (PDF or DOCX).' });
+            return;
+        }
+
+        if (!cvText || cvText.trim().length === 0) {
+            res.status(400).json({ error: 'CV file appears to be empty or unreadable.' });
+            return;
+        }
+
         const name = await extractNameFromCV(cvText);
 
         // Analyze with AI
