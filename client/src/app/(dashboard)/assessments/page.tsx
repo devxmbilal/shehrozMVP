@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { assessmentApi, jobsApi, candidatesApi } from '@/lib/api';
+import { assessmentApi, jobsApi, candidatesApi, interviewsApi } from '@/lib/api';
 import { Job } from '@/types';
 import {
     ClipboardCheck, Users, Trophy, Settings,
     ChevronRight, CheckCircle, XCircle, Clock,
-    AlertCircle, Star, Target, MessageSquare
+    AlertCircle, Star, Target, MessageSquare, Mail
 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 interface AssessmentStats {
     total: number;
@@ -38,6 +39,18 @@ export default function AssessmentsPage() {
     const [loading, setLoading] = useState(true);
     const [selectedJob, setSelectedJob] = useState('');
     const [stats, setStats] = useState<AssessmentStats | null>(null);
+    const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+    // Schedule modal state
+    const [scheduleModal, setScheduleModal] = useState<{
+        candidateId: string;
+        candidateName: string;
+        assessmentId: string;
+    } | null>(null);
+    const [scheduleData, setScheduleData] = useState({
+        date: '',
+        time: ''
+    });
 
     // Config modal
     const [showConfig, setShowConfig] = useState<string | null>(null);
@@ -90,12 +103,42 @@ export default function AssessmentsPage() {
         }
     };
 
-    const handleMoveToManualInterview = async (candidateId: string) => {
+    const handleMoveToManualInterview = (candidateId: string, candidateName: string, assessmentId: string) => {
+        // Open schedule modal
+        setScheduleModal({ candidateId, candidateName, assessmentId });
+        setScheduleData({ date: '', time: '' });
+    };
+
+    const handleScheduleInterview = async () => {
+        if (!scheduleModal || !scheduleData.date || !scheduleData.time) {
+            toast.error('Please select both date and time');
+            return;
+        }
+
         try {
-            await candidatesApi.updateStage(candidateId, 'MANUAL_INTERVIEW');
+            setActionLoading(scheduleModal.assessmentId);
+
+            // Create interview with schedule using proper API
+            await interviewsApi.create({
+                candidateId: scheduleModal.candidateId,
+                scheduledAt: new Date(`${scheduleData.date}T${scheduleData.time}`).toISOString(),
+                interviewDate: new Date(scheduleData.date).toLocaleDateString('en-US', {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                }),
+                interviewTime: scheduleData.time
+            });
+
+            toast.success(`Interview scheduled! Email sent to ${scheduleModal.candidateName}`);
+            setScheduleModal(null);
             fetchData();
         } catch (error) {
-            console.error('Move to manual interview failed:', error);
+            console.error('Schedule interview failed:', error);
+            toast.error('Failed to schedule interview');
+        } finally {
+            setActionLoading(null);
         }
     };
 
@@ -315,11 +358,21 @@ export default function AssessmentsPage() {
                                             <div className="flex gap-2 justify-end">
                                                 {/* Manual Interview button - always available */}
                                                 <button
-                                                    onClick={() => handleMoveToManualInterview(assessment.candidate._id)}
-                                                    className="p-2 rounded-lg bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 transition-all"
-                                                    title="Move to Manual Interview"
+                                                    onClick={() => handleMoveToManualInterview(assessment.candidate._id, assessment.candidate.name, assessment._id)}
+                                                    disabled={actionLoading === assessment._id || assessment.status === 'MANUAL_INTERVIEW'}
+                                                    className={`p-2 rounded-lg transition-all ${assessment.status === 'MANUAL_INTERVIEW'
+                                                        ? 'bg-green-500/10 text-green-600'
+                                                        : 'bg-purple-500/10 text-purple-600 hover:bg-purple-500/20'
+                                                        } disabled:opacity-50`}
+                                                    title={assessment.status === 'MANUAL_INTERVIEW' ? "Invitation Already Sent" : "Move to Manual Interview & Send Invitation"}
                                                 >
-                                                    <MessageSquare className="w-4 h-4" />
+                                                    {actionLoading === assessment._id ? (
+                                                        <div className="w-4 h-4 border-2 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
+                                                    ) : assessment.status === 'MANUAL_INTERVIEW' ? (
+                                                        <Mail className="w-4 h-4" />
+                                                    ) : (
+                                                        <MessageSquare className="w-4 h-4" />
+                                                    )}
                                                 </button>
 
                                                 {/* Hire button - only for completed assessments with pending decision */}
@@ -420,6 +473,70 @@ export default function AssessmentsPage() {
                             </button>
                             <button onClick={saveConfig} className="btn btn-primary flex-1">
                                 Save Config
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Schedule Interview Modal */}
+            {scheduleModal && (
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md flex items-center justify-center z-50 p-4">
+                    <div className="bg-slate-800 rounded-2xl p-8 w-full max-w-md shadow-2xl"
+                        style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}>
+                        <h3 className="text-xl font-black mb-6 uppercase tracking-tight" style={{ color: 'var(--text)' }}>
+                            📅 Schedule Interview
+                        </h3>
+
+                        <p className="text-sm opacity-60 mb-6">
+                            Scheduling interview for <strong className="text-white">{scheduleModal.candidateName}</strong>
+                        </p>
+
+                        <div className="space-y-4">
+                            <div>
+                                <label className="input-label">Interview Date</label>
+                                <input
+                                    type="date"
+                                    value={scheduleData.date}
+                                    onChange={(e) => setScheduleData({ ...scheduleData, date: e.target.value })}
+                                    min={new Date().toISOString().split('T')[0]}
+                                    className="input w-full"
+                                />
+                            </div>
+                            <div>
+                                <label className="input-label">Interview Time</label>
+                                <input
+                                    type="time"
+                                    value={scheduleData.time}
+                                    onChange={(e) => setScheduleData({ ...scheduleData, time: e.target.value })}
+                                    className="input w-full"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex gap-4 mt-8">
+                            <button
+                                onClick={() => setScheduleModal(null)}
+                                className="btn btn-secondary flex-1"
+                                disabled={actionLoading === scheduleModal.assessmentId}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleScheduleInterview}
+                                className="btn btn-primary flex-1 flex items-center justify-center gap-2"
+                                disabled={actionLoading === scheduleModal.assessmentId}
+                            >
+                                {actionLoading === scheduleModal.assessmentId ? (
+                                    <>
+                                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                        Sending...
+                                    </>
+                                ) : (
+                                    <>
+                                        ✉️ Schedule & Send Email
+                                    </>
+                                )}
                             </button>
                         </div>
                     </div>

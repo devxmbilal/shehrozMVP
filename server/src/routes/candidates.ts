@@ -8,6 +8,7 @@ import { analyzeCV } from '../services/gemini/cvAnalyzer';
 import { generateInterviewQuestions } from '../services/gemini/questionGenerator';
 import { parseDocument } from '../services/parser';
 import { logActivity } from '../utils/logger';
+import { sendManualInterviewInvitation } from '../services/emailService';
 
 const router = Router();
 
@@ -704,6 +705,25 @@ router.put(
                     candidate._id.toString(),
                     `Moved candidate ${candidate.name} from ${oldStage} to ${req.body.stage}`
                 );
+            }
+
+            // If moved to Manual Interview, send invitation email
+            if (req.body.stage === 'MANUAL_INTERVIEW' && oldStage !== 'MANUAL_INTERVIEW') {
+                try {
+                    const company = await Company.findById(req.user?.company);
+                    const job = candidate.job ? await Job.findById(candidate.job) : null;
+
+                    await sendManualInterviewInvitation({
+                        candidateName: candidate.name,
+                        candidateEmail: candidate.email,
+                        jobTitle: job?.title || 'the position',
+                        companyName: company?.name || 'our company',
+                        recruiterName: req.user?.name
+                    });
+                } catch (emailErr) {
+                    console.error('Failed to send interview invitation email:', emailErr);
+                    // Don't fail the request if email fails
+                }
             }
 
             res.json({ candidate, message: `Stage updated to ${req.body.stage}` });
