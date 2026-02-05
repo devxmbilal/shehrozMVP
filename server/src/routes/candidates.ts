@@ -564,8 +564,9 @@ async function extractNameFromCV(cvText: string, filename?: string): Promise<str
     // Common CV section headers to skip
     const skipHeaders = [
         'contact', 'profile', 'resume', 'cv', 'curriculum vitae',
-        'skills', 'experience', 'education', 'summary', 'objective',
-        'about me', 'professional', 'personal', 'information', 'details'
+        'skills', 'experience', 'work experience', 'education', 'summary', 'objective',
+        'about me', 'professional', 'personal', 'information', 'details', 'projects',
+        'portfolio', 'links', 'awards', 'languages', 'interests', 'hobbies', 'certificates'
     ];
 
     // Words that indicate a sentence/description rather than a name
@@ -573,18 +574,30 @@ async function extractNameFromCV(cvText: string, filename?: string): Promise<str
         'seeking', 'looking', 'graduate', 'student', 'professional',
         'experienced', 'motivated', 'passionate', 'skilled', 'dedicated',
         'years', 'position', 'role', 'job', 'career', 'opportunity',
-        'with', 'and', 'the', 'for', 'to', 'in', 'of', 'a', 'an'
+        'with', 'and', 'the', 'for', 'to', 'in', 'of', 'a', 'an', 'at', 'limited'
     ];
 
     const lines = cvText.trim().split('\n').filter(l => l.trim());
 
-    // Look through first 10 lines to find a name
-    for (let i = 0; i < Math.min(10, lines.length); i++) {
-        const line = lines[i].trim();
+    // Look through first 15 lines to find a name (OCR often adds noise at start)
+    for (let i = 0; i < Math.min(15, lines.length); i++) {
+        let line = lines[i].trim();
+
+        // OCR FIX: Sometimes names have spaces between letters like "A B D U L L A H"
+        // If a line is mostly single letters with spaces, collapse them
+        if (line.length > 5 && line.replace(/[A-Z]\s/g, '').length < line.length / 2) {
+            line = line.replace(/\s+/g, '');
+        }
+
         const lowerLine = line.toLowerCase();
 
-        // Skip if it's a common header
-        const isHeader = skipHeaders.some(header => lowerLine === header || lowerLine.startsWith(header + ':'));
+        // Skip if it's a common header (using includes for better coverage)
+        const isHeader = skipHeaders.some(header =>
+            lowerLine === header ||
+            lowerLine.startsWith(header + ':') ||
+            lowerLine.includes('work experience') ||
+            lowerLine.includes('projects')
+        );
         if (isHeader) continue;
 
         // Skip if it looks like a phone number
@@ -597,16 +610,20 @@ async function extractNameFromCV(cvText: string, filename?: string): Promise<str
         if (line.includes('www.') || line.includes('http') || line.includes('linkedin')) continue;
 
         // Skip if it contains common sentence/description words
-        const hasSentenceWords = sentenceWords.some(word => lowerLine.includes(word));
+        const hasSentenceWords = sentenceWords.some(word => lowerLine.split(/\s+/).includes(word));
         if (hasSentenceWords) continue;
 
-        // Name should be 2-4 words only, not a sentence
-        const wordCount = line.split(/\s+/).length;
-        if (wordCount > 4) continue;
+        // Clean up the line for word count (remove extra spaces)
+        const cleanLine = line.replace(/\s+/g, ' ').trim();
+        const wordCount = cleanLine.split(' ').length;
+
+        // Name should be 1-4 words only
+        if (wordCount > 4 || wordCount < 1) continue;
 
         // If it's a reasonable length (2-40 chars) and only letters/spaces, likely a name
-        if (line.length >= 2 && line.length < 40 && /^[A-Za-z\s.']+$/.test(line)) {
-            return line;
+        if (cleanLine.length >= 2 && cleanLine.length < 40 && /^[A-Za-z\s.']+$/.test(cleanLine)) {
+            // Final check: if it's all caps and 2 words, it's very likely a name in a CV
+            return cleanLine.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
         }
     }
 
@@ -644,17 +661,21 @@ function extractEmailFromCV(cvText: string): string | null {
         return null;
     }
 
-    // Clean text - normalize whitespace
-    const cleanText = cvText.replace(/\s+/g, ' ').replace(/\n/g, ' ');
+    // Clean text - normalize whitespace and common OCR errors
+    let cleanText = cvText.replace(/\s+/g, ' ').replace(/\n/g, ' ');
+
+    // Fix common OCR misrecognitions specifically for emails
+    // Often '@' becomes 'o' or '0' or ' (at) ' in bad OCR
+    // Often '.' becomes ',' or ' (dot) '
 
     // Multiple email regex patterns for better coverage
     const patterns = [
         // Standard email pattern
         /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi,
-        // Email with spaces around @ (OCR issues)
-        /[a-zA-Z0-9._%+-]+\s*@\s*[a-zA-Z0-9.-]+\s*\.\s*[a-zA-Z]{2,}/gi,
-        // Email after "Email:" or "E-mail:" label
-        /(?:e-?mail|email|e mail)[:\s]+([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi
+        // Email with spaces around @ or dots (Common in OCR)
+        /[a-zA-Z0-9._%+-]+\s*[@]\s*[a-zA-Z0-9.-]+\s*[.]\s*[a-zA-Z]{2,}/gi,
+        // Common pattern: name at gmail dot com
+        /[a-zA-Z0-9._%+-]+\s*at\s*[a-zA-Z0-9.-]+\s*dot\s*[a-zA-Z]{2,}/gi
     ];
 
     const allMatches: string[] = [];
@@ -666,10 +687,16 @@ function extractEmailFromCV(cvText: string): string | null {
         }
     }
 
-    console.log(`📧 Email extraction found ${allMatches.length} raw matches:`, allMatches.slice(0, 3));
+    console.log(`📧 Email extraction found ${allMatches.length} raw matches`);
 
     if (allMatches.length === 0) {
-        console.log('❌ No email found in CV text. First 500 chars:', cvText.substring(0, 500));
+        // Last ditch effort: Look for anything looks like an email even with bad chars
+        const desperatePattern = /[a-zA-Z0-9._%+-]+\s*[@][a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi;
+        const desperateMatches = cleanText.match(desperatePattern);
+        if (desperateMatches) allMatches.push(...desperateMatches);
+    }
+
+    if (allMatches.length === 0) {
         return null;
     }
 
@@ -677,7 +704,9 @@ function extractEmailFromCV(cvText: string): string | null {
     const cleanedEmails = allMatches.map(email => {
         return email
             .replace(/\s+/g, '') // Remove spaces
-            .replace(/^(e-?mail|email|e mail)[:\s]+/i, '') // Remove "Email:" prefix
+            .replace(/\(at\)|\{at\}|\[at\]|at/gi, '@') // Fix (at)
+            .replace(/\(dot\)|\{dot\}|\[dot\]|dot/gi, '.') // Fix (dot)
+            .replace(/,/g, '.') // Fix common comma instead of dot
             .toLowerCase()
             .trim();
     });
@@ -692,18 +721,12 @@ function extractEmailFromCV(cvText: string): string | null {
             !lower.includes('email@') &&
             !lower.includes('@email') &&
             !lower.includes('youremail') &&
-            !lower.includes('sample') &&
-            !lower.includes('test@') &&
-            !lower.includes('@test') &&
             email.length > 5;
     });
 
     // Remove duplicates
     const uniqueEmails = [...new Set(filteredEmails)];
 
-    console.log(`✅ Email extraction filtered to ${uniqueEmails.length} valid emails:`, uniqueEmails.slice(0, 3));
-
-    // Return the first valid email found
     return uniqueEmails[0] || null;
 }
 

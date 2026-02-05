@@ -202,9 +202,17 @@ router.post('/start/:candidateId', param('candidateId').isMongoId(), async (req:
 
         await assessment.save();
 
-        // Update candidate stage
-        candidate.stage = 'AI_INTERVIEW';
-        await candidate.save();
+        // Update candidate stage safely using findByIdAndUpdate to avoid VersionError
+        try {
+            await Candidate.findByIdAndUpdate(candidate._id, {
+                stage: 'AI_INTERVIEW',
+                $set: { 'aiAnalysis.analyzedAt': new Date() }
+            });
+            console.log(`✅ Candidate ${candidate._id} stage updated to AI_INTERVIEW`);
+        } catch (updateErr) {
+            console.error('⚠️ Minor: Failed to update candidate stage, but assessment was created:', updateErr);
+            // We continue because the assessment is already created and saved
+        }
 
         // Get company name for email
         const company = await Company.findById(req.user!.company);
