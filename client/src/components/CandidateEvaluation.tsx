@@ -375,8 +375,16 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
             setServerCandidates(prev => prev.map(c =>
                 selectedCandidates.includes(c._id) ? { ...c, stage: 'AI_INTERVIEW' as any } : c
             ));
+            const promotedIds = [...selectedCandidates];
             setSelectedCandidates([]);
-            toast.success(`Successfully promoted ${selectedCandidates.length} candidates to AI Interview`, { id: toastId });
+            toast.success(`Successfully promoted ${promotedIds.length} candidates to AI Interview`, { id: toastId });
+            
+            // Redirect
+            if (promotedIds.length === 1) {
+                router.push(`/candidates/${promotedIds[0]}/assessment`);
+            } else {
+                router.push('/candidates');
+            }
         } catch (error) {
             toast.error('Failed to promote some candidates', { id: toastId });
         } finally {
@@ -560,26 +568,7 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
                 </div>
             </div>
 
-            {/* Action Bar */}
-            {(pendingCount > 0 || processingCount > 0) && (
-                <div className="flex gap-4 animate-fadeIn">
-                    <button
-                        onClick={handleEvaluateAll}
-                        disabled={pendingCount === 0 || processingCount > 0}
-                        className="flex-1 p-6 sm:p-8 rounded-[2rem] bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 bg-[length:200%_auto] hover:bg-right transition-all font-black uppercase text-[10px] sm:text-xs tracking-[0.3em] shadow-2xl shadow-blue-600/40 flex items-center justify-center gap-4 text-white hover:scale-[1.01] active:scale-[0.98]"
-                    >
-                        {processingCount > 0 ? (
-                            <>
-                                <Loader2 className="w-5 h-5 animate-spin" /> Synthesizing...
-                            </>
-                        ) : (
-                            <>
-                                <Brain className="w-5 h-5" /> Execute Intelligence Scan ({pendingCount})
-                            </>
-                        )}
-                    </button>
-                </div>
-            )}
+
 
             {/* comparison Chart */}
             {serverCandidates.length > 0 && (
@@ -740,7 +729,8 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
                                                     : scoreColor === 'orange' ? 'bg-orange-600/10 border-2 border-orange-500/30'
                                                         : 'bg-red-600/10 border-2 border-red-500/30'
                                             : cand.status === 'error' ? 'bg-red-500/10 border-2 border-red-500/20'
-                                                : 'bg-slate-500/10 border-2 border-slate-500/20'
+                                                : cand.status === 'pending' ? 'bg-slate-500/10 border-2 border-slate-500/30'
+                                                : 'bg-blue-500/10 border-2 border-blue-500/30'
                                             }`}>
                                             {cand.status === 'completed' ? (
                                                 <span className={`text-xl sm:text-2xl font-black ${scoreColor === 'green' ? 'text-green-600'
@@ -750,6 +740,8 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
                                                     }`}>{score}%</span>
                                             ) : cand.status === 'error' ? (
                                                 <AlertCircle className="w-6 h-6 text-red-500" />
+                                            ) : cand.status === 'pending' ? (
+                                                <Clock className="w-6 h-6 text-slate-500" />
                                             ) : (
                                                 <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
                                             )}
@@ -810,12 +802,7 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
                                     <div className="flex items-center gap-2 pt-3 border-t border-slate-500/10">
                                         {cand.status === 'pending' && (
                                             <>
-                                                <button
-                                                    onClick={(e) => { e.stopPropagation(); handleEvaluate(cand); }}
-                                                    className="flex-1 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[9px] font-black uppercase tracking-widest shadow-lg shadow-blue-600/30 hover:bg-blue-700 transition-all text-center"
-                                                >
-                                                    Evaluate
-                                                </button>
+
                                                 <button
                                                     onClick={(e) => { e.stopPropagation(); handleDeleteLocal(cand.localId); }}
                                                     className="p-2.5 rounded-xl hover:bg-red-500/20 text-slate-500 hover:text-red-500 transition-all"
@@ -825,15 +812,40 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
                                             </>
                                         )}
 
-                                        {cand.status === 'completed' && (
+                                        {cand.status === 'completed' && (cand.stage === 'SOURCING' || cand.stage === 'SCREENING' || !cand.stage) && (
                                             <button
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     if (cand._id) handleSelectOfficial(cand._id);
                                                 }}
-                                                className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-[9px] font-black uppercase tracking-widest shadow-lg shadow-emerald-600/30 hover:bg-emerald-700 transition-all flex items-center justify-center gap-2"
+                                                disabled={actionLoading === cand._id}
+                                                className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-[9px] font-black uppercase tracking-widest shadow-lg shadow-emerald-600/30 hover:bg-emerald-700 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                                             >
-                                                🚀 Promote Entity
+                                                {actionLoading === cand._id ? <Loader2 className="w-4 h-4 animate-spin" /> : '🚀'} Promote Entity
+                                            </button>
+                                        )}
+                                        {cand.status === 'completed' && cand.stage === 'AI_INTERVIEW' && (
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    if (cand._id) router.push(`/candidates/${cand._id}/assessment`);
+                                                }}
+                                                className="flex-1 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[9px] font-black uppercase tracking-widest shadow-lg shadow-blue-600/30 hover:bg-blue-700 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                            >
+                                                View Assessment
+                                            </button>
+                                        )}
+                                        {cand.status === 'completed' && (
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    if (cand._id) handleRejectCandidate(cand as Candidate);
+                                                }}
+                                                disabled={actionLoading === cand._id}
+                                                className="p-2.5 rounded-xl hover:bg-red-500/20 text-slate-500 hover:text-red-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                                title="Remove Candidate"
+                                            >
+                                                {actionLoading === cand._id ? <Loader2 className="w-4 h-4 animate-spin text-red-500" /> : <Trash2 className="w-4 h-4" />}
                                             </button>
                                         )}
                                     </div>
@@ -877,6 +889,26 @@ export default function CandidateEvaluation({ job, initialCandidates = [], jobDe
                         </div>
                         <h4 className="text-lg sm:text-xl font-black uppercase tracking-widest opacity-20 mb-3">Void Detected</h4>
                         <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-10 italic">Intelligence repository awaiting document transmission</p>
+                    </div>
+                )}
+                {/* Action Bar (Moved below candidates) */}
+                {(pendingCount > 0 || processingCount > 0) && (
+                    <div className="flex gap-4 animate-fadeIn mt-4">
+                        <button
+                            onClick={handleEvaluateAll}
+                            disabled={pendingCount === 0 || processingCount > 0}
+                            className="flex-1 p-6 sm:p-8 rounded-[2rem] bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 bg-[length:200%_auto] hover:bg-right transition-all font-black uppercase text-[10px] sm:text-xs tracking-[0.3em] shadow-2xl shadow-blue-600/40 flex items-center justify-center gap-4 text-white hover:scale-[1.01] active:scale-[0.98]"
+                        >
+                            {processingCount > 0 ? (
+                                <>
+                                    <Loader2 className="w-5 h-5 animate-spin" /> Analyzing...
+                                </>
+                            ) : (
+                                <>
+                                    <Brain className="w-5 h-5" /> Start AI Evaluation ({pendingCount})
+                                </>
+                            )}
+                        </button>
                     </div>
                 )}
             </div>

@@ -27,6 +27,7 @@ const seedDemoData = async () => {
         console.log('🏢 Creating demo company...');
         const company = await Company.create({
             name: 'TechVision Solutions',
+            email: 'info@demo.com',
             primaryColor: '#3B82F6',
             secondaryColor: '#1E3A8A'
         });
@@ -261,6 +262,7 @@ const seedDemoData = async () => {
             {
                 candidate: candidates[0]._id,
                 interviewer: hr._id,
+                company: company._id,
                 questions: [
                     { question: 'Describe your experience with React and state management', score: 5, notes: 'Excellent depth of knowledge' },
                     { question: 'How do you approach system design for scalable applications?', score: 4, notes: 'Good architectural thinking' },
@@ -274,6 +276,7 @@ const seedDemoData = async () => {
             {
                 candidate: candidates[1]._id,
                 interviewer: hr._id,
+                company: company._id,
                 questions: [
                     { question: 'What is your experience with TypeScript?', answer: 'Pending' },
                     { question: 'How do you handle technical debt?', answer: 'Pending' }
@@ -284,6 +287,7 @@ const seedDemoData = async () => {
             {
                 candidate: candidates[4]._id,
                 interviewer: admin._id,
+                company: company._id,
                 questions: [
                     { question: 'Walk me through your design process' },
                     { question: 'How do you handle feedback on your designs?' }
